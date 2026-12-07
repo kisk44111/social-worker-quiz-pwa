@@ -1763,7 +1763,7 @@ if('serviceWorker'in navigator){
 if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!isSafariInstallDismissed()){setTimeout(()=>{safariInstallEligible=true;syncSafariInstallBanner()},1200)}
 async function loadQuestions(attempt=1){
   try {
-    const response=await fetch('./questions.json?v=37',{cache:'no-store'});
+    const response=await fetch('./questions.json?v=38',{cache:'no-store'});
     if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))throw new Error('Invalid question data');
     const questions=await response.json();
     if(!Array.isArray(questions)||questions.length<2000)throw new Error('Incomplete question data');

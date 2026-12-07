@@ -418,6 +418,68 @@ class QuestionValidationTests(unittest.TestCase):
             self.assertEqual(after_csv["items"]["2021-1-0401-E1"]["fileId"], "1DriveFileIdForEssayOne01")
             self.assertEqual(after_csv["items"]["2021-1-0401-E2"]["fileId"], "1DriveFileIdForEssayTwo02")
 
+    def test_normalize_line_breaks_rules(self):
+        from tools import normalize_line_breaks as nlb
+
+        # Mid-sentence CJK hard wrap is merged directly
+        self.assertEqual(
+            nlb.normalize_line_breaks("為確保此量表真能有效測量此概念，他\n將量表上的分數和學童段考成績做比較，屬於何種效度？"),
+            "為確保此量表真能有效測量此概念，他將量表上的分數和學童段考成績做比較，屬於何種效度？",
+        )
+        # English words get single space; hyphenated compounds join without extra space
+        self.assertEqual(
+            nlb.normalize_line_breaks("同儕支持（Peer\nSupport）與 Gosta Esping-\nAndersen 的理論"),
+            "同儕支持（Peer Support）與 Gosta Esping-Andersen 的理論",
+        )
+        # Structural lists, headings, paragraph blank lines, and equations are preserved
+        structured = (
+            "【題型辨識】\n正向題。\n\n"
+            "【選項逐項解析】\nA「甲」：應選。\nB「乙」：不選。\n\n"
+            "【起｜破題】\n1. 第一點。\n2. 第二點。"
+        )
+        self.assertEqual(nlb.normalize_line_breaks(structured), structured)
+        diagram = "關於下面研究設計的陳述，何者正確？\nA 組：O1 ×a O2\nB 組：O1 ×b O2"
+        self.assertEqual(nlb.normalize_line_breaks(diagram, fix_bracket_orphans=True), diagram)
+        regression = "迴歸方程式如下：\nŶ ＝ 16.5 － 4.0×X1 ＋ 2.0×X2\n那個因素影響最強？"
+        self.assertEqual(nlb.normalize_line_breaks(regression, fix_bracket_orphans=True), regression)
+        # Single blank line inserted mid-sentence by PDF extraction is rescued without touching multi-blank diagrams
+        self.assertEqual(
+            nlb.normalize_line_breaks("下列敘述何者\n\n錯誤？", unwrap_mid_sentence_blanks=True),
+            "下列敘述何者錯誤？",
+        )
+        self.assertEqual(
+            nlb.normalize_line_breaks("1970 結婚\n\n\n\n寵物：狗", unwrap_mid_sentence_blanks=True),
+            "1970 結婚\n\n\n\n寵物：狗",
+        )
+
+    def test_question_bank_has_no_broken_mid_sentence_line_breaks(self):
+        from tools import normalize_line_breaks as nlb
+
+        questions = json.loads(Path("questions.json").read_text(encoding="utf-8"))
+        mc_prompt_issues = []
+        mc_option_issues = []
+        essay_prompt_issues = []
+        explanation_issues = []
+
+        for q in questions:
+            qid = q["id"]
+            if q.get("type") == "multipleChoice":
+                for issue in nlb.find_broken_line_breaks(q.get("prompt") or "", check_mid_sentence_blanks=True):
+                    mc_prompt_issues.append((qid, issue))
+                for idx, opt in enumerate(q.get("options") or []):
+                    for issue in nlb.find_broken_line_breaks(opt or "", check_mid_sentence_blanks=True):
+                        mc_option_issues.append((qid, idx, issue))
+            elif q.get("type") == "essay":
+                for issue in nlb.find_broken_line_breaks(q.get("prompt") or "", check_mid_sentence_blanks=True):
+                    essay_prompt_issues.append((qid, issue))
+            for issue in nlb.find_broken_line_breaks(q.get("explanation") or "", check_mid_sentence_blanks=False):
+                explanation_issues.append((qid, issue))
+
+        self.assertEqual(mc_prompt_issues, [], f"選擇題題幹仍有異常句中硬斷行：{mc_prompt_issues[:5]}")
+        self.assertEqual(mc_option_issues, [], f"選擇題選項仍有異常句中硬斷行：{mc_option_issues[:5]}")
+        self.assertEqual(essay_prompt_issues, [], f"申論題題幹仍有異常句中硬斷行：{essay_prompt_issues[:5]}")
+        self.assertEqual(explanation_issues, [], f"詳解仍有異常句中硬斷行：{explanation_issues[:5]}")
+
 
 if __name__ == "__main__":
     unittest.main()
