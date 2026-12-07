@@ -626,6 +626,116 @@
     return target;
   }
 
+  const AUDIO_PROGRESS_MAX_ENTRIES = 250;
+  const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+  function normaliseAudioProgressMap(raw) {
+    const out = Object.create(null);
+    const src = raw && typeof raw === 'object'
+      ? (raw.items && typeof raw.items === 'object' ? raw.items : raw)
+      : null;
+    if (!src) return {};
+    const entries = [];
+    for (const [qid, val] of Object.entries(src)) {
+      if (!qid || UNSAFE_KEYS.has(qid) || !val || typeof val !== 'object') continue;
+      const t = Math.max(0, Math.floor(Number(val.t ?? val.currentTime) || 0));
+      const d = Math.max(0, Math.floor(Number(val.d ?? val.duration) || 0));
+      const done = Boolean(val.done ?? val.completed);
+      const u = Math.max(0, Math.floor(Number(val.u ?? val.updatedAt) || 0));
+      entries.push([qid, { t: d > 0 ? Math.min(t, d) : t, d, done, u }]);
+    }
+    entries.sort((a, b) => b[1].u - a[1].u);
+    for (const [qid, rec] of entries.slice(0, AUDIO_PROGRESS_MAX_ENTRIES)) {
+      out[qid] = rec;
+    }
+    return Object.assign({}, out);
+  }
+
+  function upsertAudioProgress(map, questionId, update) {
+    const next = normaliseAudioProgressMap(map);
+    if (!questionId || UNSAFE_KEYS.has(questionId) || !update || typeof update !== 'object') return next;
+    const prev = next[questionId] || { t: 0, d: 0, done: false, u: 0 };
+    const rawD = Math.floor(Number(update.duration ?? update.d ?? prev.d) || 0);
+    const d = Math.max(0, rawD || prev.d);
+    const rawT = update.currentTime !== undefined || update.t !== undefined
+      ? Math.max(0, Math.floor(Number(update.currentTime ?? update.t) || 0))
+      : prev.t;
+    const reachedEnd = Boolean(
+      update.completed === true ||
+      update.done === true ||
+      (d > 0 && (rawT / d >= 0.9 || d - rawT <= 5))
+    );
+    let done = prev.done;
+    if (update.completed === false || update.done === false) done = false;
+    else if (reachedEnd) done = true;
+    const t = reachedEnd ? 0 : (d > 0 ? Math.min(rawT, d) : rawT);
+    const nowSec = Math.floor(Number(update.nowSec ?? update.u) || (Date.now() / 1000));
+    next[questionId] = { t, d, done, u: nowSec };
+    return normaliseAudioProgressMap(next);
+  }
+
+  function getResumeAudioTime(record) {
+    if (!record || typeof record !== 'object') return 0;
+    const t = Math.max(0, Number(record.t ?? record.currentTime) || 0);
+    const d = Math.max(0, Number(record.d ?? record.duration) || 0);
+    if (t < 5) return 0;
+    if (d > 0 && (d - t <= 10 || t / d >= 0.9)) return 0;
+    return Math.max(0, t - 3);
+  }
+
+  function getEssayAudioStatus(record) {
+    if (!record || typeof record !== 'object') return 'unheard';
+    if (record.done || record.completed) return 'completed';
+    const t = Math.max(0, Number(record.t ?? record.currentTime) || 0);
+    return t >= 5 ? 'in_progress' : 'unheard';
+  }
+
+  function summarizeEssayAudioProgress(essays, progressMap) {
+    const list = Array.isArray(essays) ? essays.filter(q => q && q.type === 'essay') : [];
+    const map = progressMap && typeof progressMap === 'object' ? progressMap : {};
+    let completed = 0;
+    let inProgress = 0;
+    let unheard = 0;
+    for (const q of list) {
+      const status = getEssayAudioStatus(map[q.id]);
+      if (status === 'completed') completed++;
+      else if (status === 'in_progress') inProgress++;
+      else unheard++;
+    }
+    return { total: list.length, completed, inProgress, unheard };
+  }
+
+  function nextSpeechRate(currentRate) {
+    const idx = SPEECH_RATES.indexOf(normaliseSpeechRate(currentRate));
+    return SPEECH_RATES[(idx + 1) % SPEECH_RATES.length];
+  }
+
+  function parseMcExplanation(text) {
+    const raw = String(text || '').trim();
+    if (!raw || !raw.includes('【核心判斷】') || !raw.includes('【選項逐項解析】')) return null;
+    const extract = label => {
+      const re = new RegExp(`【${label}】([\\s\\S]*?)(?=\\n【[^】]+】|$)`);
+      const m = raw.match(re);
+      return m ? m[1].trim() : '';
+    };
+    const core = extract('核心判斷');
+    const reason = extract('正確答案與理由');
+    const optionsBreakdown = extract('選項逐項解析');
+    const takeaway = extract('複習結論');
+    const kind = extract('題型辨識');
+    if (!core && !reason) return null;
+    return { kind, core, reason, optionsBreakdown, takeaway };
+  }
+
+  function highlightNegativePromptHtml(escapedPrompt) {
+    const text = String(escapedPrompt || '');
+    if (!text) return '';
+    return text.replace(
+      /(下列何者(?:最)?不正確|下列何者(?:最)?錯誤|下列何者為非|下列何者非|何者(?:最)?不正確|何者(?:最)?錯誤|何者為非|何者(?:最)?不適當|最不適當|最不正確|不正確|錯誤|不包含|不包括|不屬於|非屬|除外)/g,
+      '<mark class="prompt-neg-cue">$1</mark>'
+    );
+  }
+
   return {
     ESSAY_STAGES,
     SPEECH_RATES,
@@ -652,12 +762,20 @@
     findPrevEssayIndex,
     essayPositionInfo,
     normaliseSpeechRate,
+    nextSpeechRate,
     toggleRevealedStage,
     extractDriveFileId,
     buildDriveApiMediaUrl,
     buildDriveAudioUrls,
     resolveEssayAudioEntry,
     formatAudioTime,
-    clampSeekTime
+    clampSeekTime,
+    normaliseAudioProgressMap,
+    upsertAudioProgress,
+    getResumeAudioTime,
+    getEssayAudioStatus,
+    summarizeEssayAudioProgress,
+    parseMcExplanation,
+    highlightNegativePromptHtml
   };
 }));

@@ -11,7 +11,7 @@
 
 ### Git 快照
 
-- 遠端與本地正式分支：`main` 已與 `origin/main` 完全同步，涵蓋全題庫 160 / 160 題申論結構化擬答與解析（`c8fc487`）及 PWA `v35` 永久高速 CDN（GitHub Releases `audio-v1` `directUrl`）＋ Google Drive API v3 雙軌名師有聲課 MP3 播放器（確保無 `crossorigin`、SW 完全直通外部網域、`no-store` 清單與真實 `MediaError` 診斷碼、iPhone 鎖屏單一 `<audio>` 無縫自動連播、進度拖曳、`1.0x/1.25x/1.5x/1.75x` 語速與一鍵內建語音降級按鈕）、NotebookLM 工具與骨架盲測功能。
+- 遠端與本地正式分支：`main` 已與 `origin/main` 完全同步，涵蓋全題庫 160 / 160 題申論結構化擬答與解析（`c8fc487`）及 PWA `v36`（四代理視角全面優化：同源高速名師有聲課 MP3 斷點續播與語速持久化、已聽完進度與篩選、單手浮動底部 Mini Player、申論首屏瘦身、iOS Safari 鎖屏穩定性修復、選擇題詳解分層＋底部下一題＋反面字詞強調，以及 WCAG AA 對比度與 44px 觸控達標）。
 - GitHub Pages 使用 **legacy Pages**，來源是 `main` 分支根目錄 `/`，不是 Actions artifact，也不是 `gh-pages` 分支。
 - 近期核心里程碑（皆已合併並部署至 `origin/main`）：
   - `fa42f18`：`data-store.js` 補齊進階欄位驗證與確定性無損備份合併，新增 4 組測試並升級 PWA 至 `v27`。
@@ -24,7 +24,8 @@
   - `62dc731`（`v32`）：新增本機自動化工具 `tools/sync_notebooklm.py`（支援 `--dry-run`、`--export-only` 與獨立家目錄 Chrome Profile 之 Playwright 自動匯入 NotebookLM 及 `--generate-audio`）；修復手機鎖屏語音中斷（Web Audio + 靜音 PCM `<audio>` 保活、Media Session API 鎖屏控制卡片、鎖屏背景無延遲接句與 `visibilitychange` 斷點續播）；前端新增「🚀 複製講稿並開啟 NotebookLM」與「🎙 複製 Podcast 雙人對談提示詞」，同步升級 PWA 快取至 `v32`。
   - `558ea76` / `694f3b3`（`v33`）：新增 `tools/link_drive_audio.py` 與根目錄 160 題 `essay-audio-manifest.json`；PWA 升級為雙模音訊引擎、單一常駐 `<audio>` 實例支援 iPhone 鎖屏無縫自動連播、Media Session 全功能控制與 `1.0x/1.25x/1.5x/1.75x` 語速。
   - `4524b1b`（`v34`）：建立 GitHub Release `audio-v1` 上傳 160 支 MP3（`01-01.mp3`～`07-20.mp3`）寫入 `directUrl`，前端依序串流 `directUrl` → Drive API v3 → Drive 備援，並新增一鍵「改用內建語音朗讀本題」降級按鈕。
-  - **`v35`（本次更新）**：透過無頭 Playwright WebKit（模擬 iPhone 15 Pro）＋ Chromium 真實點擊 E2E 實測抓出 iOS Safari 拒播根因（GitHub Releases 302 轉址至無副檔名 UUID 並回傳 `application/octet-stream` 遭 AVFoundation `code:4` 拒絕，Google Drive 網頁端點則被 `CORP: same-site` 阻擋）；建立同源靜態音檔託管庫 `swq-audio-1`（01–03 科 72 支）與 `swq-audio-2`（04–07 科 88 支）直接提供同源 `Content-Type: audio/mpeg`＋`HTTP 206 Range` 串流，同時保留 `releaseUrl`（GitHub Release `audio-v1`）與 `fileId`（Google Drive API v3）作為備援；將單一常駐 `<audio id="essayLectureAudio">` 掛載於 DOM 並確保無 `crossorigin` 屬性、`service-worker.js`（`v35`）頂端完全放行跨網域／`.mp3`／`Range` 請求並以 `no-store` 載入 `essay-audio-manifest.json`。
+  - `339df02`（`v35`）：透過無頭 Playwright WebKit（模擬 iPhone 15 Pro）＋ Chromium 真實點擊 E2E 實測抓出 iOS Safari 拒播根因；建立同源靜態音檔託管庫 `swq-audio-1`（01–03 科 72 支）與 `swq-audio-2`（04–07 科 88 支）直接提供同源 `Content-Type: audio/mpeg`＋`HTTP 206 Range` 串流，同時保留 `releaseUrl` 與 `fileId` 備援。
+  - **`v36`（本次更新）**：四代理視角（真實考生 UX、備考教學法、PWA 音訊可靠性、UI 與 E2E 品管）全面深度優化——新增申論音訊斷點續播（`swq_essay_audio_progress_v1`，回退 3 秒銜接、達 90% 自動標記已聽完）與語速持久化（`swq_essay_speech_rate`）；新增申論清單收聽狀態篩選與「連播未聽申論」、首頁申論聽課進度條與單手浮動底部 Mini Player（`#essayMiniPlayer`）；收合 NotebookLM 匯出區與手寫作答區，讓「起・承・轉・合」擬答提前進入 iPhone 首屏；修復 iOS Safari `pagehide` 誤殺背景 MP3、`defaultPlaybackRate` 重置、15 秒弱網逾時與離線短路；優化選擇題反面題幹強調、詳解分層摺疊、底部「上一題／收藏／下一題」操作列、可關閉暗色 `#safariInstall`、44px 行動觸控目標、WebKit `<select>` 高度、WCAG AA 對比度與 A11y 屬性，同步升級 PWA 快取至 `v36`。
 - 每次新開發前請先確認 `git fetch origin`、`git status --short --branch` 乾淨且對齊 `origin/main`。
 
 ### 不可破壞的資料原則

@@ -4,16 +4,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#4f46a5">
+  <meta name="theme-color" content="#4f46a5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111016" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="社工師題庫">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="styles.css?build=9">
   <link rel="stylesheet" href="theme.css?build=9">
   <link rel="stylesheet" href="desktop.css?build=9">
-  <link rel="stylesheet" href="readability.css?build=35">
+  <link rel="stylesheet" href="readability.css?build=36">
   <link rel="stylesheet" href="knowledge-base.css?build=1">
   <link rel="stylesheet" href="exam-cram-guides.css?build=1">
   <link rel="stylesheet" href="historical-theory-dossiers.css?build=1">
@@ -31,15 +32,16 @@
   <nav id="tabs" class="tabs" aria-label="主要功能">
     <div class="sidebar-brand"><div class="brand-mark">社</div><div><strong>社工師題庫</strong><small>備考學習中心</small></div></div>
     <div class="nav-label">學習選單</div>
-    <button data-tab="library" class="active"><span>▤</span><em>題庫</em></button>
-    <button data-tab="wrong"><span>↻</span><em>錯題</em></button>
-    <button data-tab="favorites"><span>★</span><em>收藏</em></button>
-    <button data-tab="knowledge"><span>⌘</span><em>知識庫</em></button>
-    <button data-tab="stats"><span>▥</span><em>統計</em></button>
+    <button data-tab="library" class="active" aria-current="page"><span aria-hidden="true">▤</span><em>題庫</em></button>
+    <button data-tab="wrong"><span aria-hidden="true">↻</span><em>錯題</em></button>
+    <button data-tab="favorites"><span aria-hidden="true">★</span><em>收藏</em></button>
+    <button data-tab="knowledge"><span aria-hidden="true">⌘</span><em>知識庫</em></button>
+    <button data-tab="stats"><span aria-hidden="true">▥</span><em>統計</em></button>
     <div class="sidebar-foot"><span class="status-dot"></span> 題庫可離線使用</div>
   </nav>
-  <div id="offline" class="offline hidden">目前離線，題庫仍可正常使用</div>
-  <div id="safariInstall" class="offline hidden">iPhone Safari：分享 → 加入主畫面，即可安裝題庫。</div>
+  <aside id="essayMiniPlayer" class="mini-audio-bar hidden" role="region" aria-label="正在播放的名師有聲課"></aside>
+  <div id="offline" class="offline hidden" role="status">目前離線，題庫仍可正常使用</div>
+  <div id="safariInstall" class="offline safari-install-banner hidden" role="status"><span>iPhone Safari：分享 → 加入主畫面，即可安裝題庫。</span><button type="button" id="closeSafariInstall" class="banner-close-btn" aria-label="關閉安裝提示">✕</button></div>
   <script src="data-store.js?build=27" defer></script>
   <script src="study-engine.js?build=16" defer></script>
   <script src="knowledge-base.js?build=1" defer></script>
@@ -51,7 +53,7 @@
   <script src="theory-completion.js?build=1" defer></script>
   <script src="theory-gap-additions.js?build=1" defer></script>
   <script src="theory-third-round.js?build=1" defer></script>
-  <script src="essay-study-tools.js?build=35" defer></script>
-  <script src="app.js?build=35" defer></script>
+  <script src="essay-study-tools.js?build=36" defer></script>
+  <script src="app.js?build=36" defer></script>
 </body>
 </html>

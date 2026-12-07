@@ -280,3 +280,75 @@ test('extractDriveFileId, buildDriveAudioUrls, resolveEssayAudioEntry, formatAud
   assert.equal(tools.clampSeekTime(295, 15, 300), 300);
   assert.equal(tools.clampSeekTime(60, 15, 300), 75);
 });
+
+test('v36 audio progress helpers handle resume, completion threshold, LRU pruning, and summary counts', () => {
+  let map = tools.normaliseAudioProgressMap(null);
+  assert.deepEqual(map, {});
+
+  map = tools.upsertAudioProgress(map, 'E1', { currentTime: 120, duration: 600, nowSec: 1000 });
+  assert.equal(tools.getEssayAudioStatus(map.E1), 'in_progress');
+  assert.equal(tools.getResumeAudioTime(map.E1), 117);
+
+  // Near end (>= 90% or <= 5s left) marks completed and resets t to 0 for clean replay
+  map = tools.upsertAudioProgress(map, 'E1', { currentTime: 550, duration: 600, nowSec: 1010 });
+  assert.equal(map.E1.done, true);
+  assert.equal(map.E1.t, 0);
+  assert.equal(tools.getEssayAudioStatus(map.E1), 'completed');
+  assert.equal(tools.getResumeAudioTime(map.E1), 0);
+
+  // Too early (<5s) does not jump resume
+  map = tools.upsertAudioProgress(map, 'E2', { currentTime: 3, duration: 500, nowSec: 1020 });
+  assert.equal(tools.getEssayAudioStatus(map.E2), 'unheard');
+  assert.equal(tools.getResumeAudioTime(map.E2), 0);
+
+  // Manual unmark keeps status flexible
+  map = tools.upsertAudioProgress(map, 'E1', { completed: false, nowSec: 1030 });
+  assert.equal(map.E1.done, false);
+
+  map = tools.upsertAudioProgress(map, 'E1', { completed: true, nowSec: 1040 });
+  map = tools.upsertAudioProgress(map, 'E2', { currentTime: 90, duration: 500, nowSec: 1050 });
+  const essays = [
+    { id: 'E1', type: 'essay' },
+    { id: 'E2', type: 'essay' },
+    { id: 'E3', type: 'essay' },
+    { id: 'MC1', type: 'multipleChoice' }
+  ];
+  assert.deepEqual(tools.summarizeEssayAudioProgress(essays, map), {
+    total: 3,
+    completed: 1,
+    inProgress: 1,
+    unheard: 1
+  });
+
+  // Prototype-pollution keys are ignored
+  const safe = tools.normaliseAudioProgressMap({ __proto__: { t: 99 }, constructor: { t: 50 }, E9: { t: 45, d: 300, u: 1 } });
+  assert.equal(Object.prototype.hasOwnProperty.call(safe, 'E9'), true);
+  assert.equal(Object.prototype.hasOwnProperty.call(safe, 'constructor'), false);
+
+  // Rate cycling
+  assert.equal(tools.nextSpeechRate(1), 1.25);
+  assert.equal(tools.nextSpeechRate(1.25), 1.5);
+  assert.equal(tools.nextSpeechRate(1.5), 1.75);
+  assert.equal(tools.nextSpeechRate(1.75), 1);
+});
+
+test('v36 MC pedagogy helpers parse 5-part explanation and highlight reverse cues', () => {
+  const sample = [
+    '【題型辨識】法規概念題',
+    '【核心判斷】本題考社會救助法中低收入戶審核標準。',
+    '【正確答案與理由】答案為 (C)，因法定門檻為最低生活費 1.5 倍。',
+    '【選項逐項解析】\n(A) 錯誤\n(B) 錯誤\n(C) 正確\n(D) 錯誤',
+    '【複習結論】低收 1 倍、中低收 1.5 倍。'
+  ].join('\n');
+  const parsed = tools.parseMcExplanation(sample);
+  assert.ok(parsed);
+  assert.equal(parsed.core, '本題考社會救助法中低收入戶審核標準。');
+  assert.equal(parsed.reason, '答案為 (C)，因法定門檻為最低生活費 1.5 倍。');
+  assert.ok(parsed.optionsBreakdown.includes('(C) 正確'));
+  assert.equal(parsed.takeaway, '低收 1 倍、中低收 1.5 倍。');
+  assert.equal(tools.parseMcExplanation('一般純文字詳解'), null);
+
+  const highlighted = tools.highlightNegativePromptHtml('下列何者不正確？以下何者非屬保護性業務？');
+  assert.ok(highlighted.includes('<mark class="prompt-neg-cue">下列何者不正確</mark>'));
+  assert.ok(highlighted.includes('<mark class="prompt-neg-cue">非屬</mark>'));
+});

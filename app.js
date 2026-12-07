@@ -2,16 +2,27 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SPEECH_VOICE_PREF_KEY = 'swq_essay_speech_voice';
 const ESSAY_AUTO_NEXT_PREF_KEY = 'swq_essay_auto_next';
+const ESSAY_SPEECH_RATE_PREF_KEY = 'swq_essay_speech_rate';
+const ESSAY_AUDIO_PROGRESS_KEY = 'swq_essay_audio_progress_v1';
+const SAFARI_INSTALL_DISMISSED_KEY = 'swq_hide_safari_install';
 function loadPreferredVoiceName(){try{return localStorage.getItem(SPEECH_VOICE_PREF_KEY)||''}catch(_){return ''}}
 function savePreferredVoiceName(name){try{if(name)localStorage.setItem(SPEECH_VOICE_PREF_KEY,name);else localStorage.removeItem(SPEECH_VOICE_PREF_KEY)}catch(_){}}
 function loadPreferredAutoNext(){try{const v=localStorage.getItem(ESSAY_AUTO_NEXT_PREF_KEY);return v===null?true:v==='1'}catch(_){return true}}
 function savePreferredAutoNext(enabled){try{localStorage.setItem(ESSAY_AUTO_NEXT_PREF_KEY,enabled?'1':'0')}catch(_){}}
+function loadPreferredSpeechRate(){try{const raw=localStorage.getItem(ESSAY_SPEECH_RATE_PREF_KEY);if(raw===null)return 1;return window.essayStudyTools?.normaliseSpeechRate?window.essayStudyTools.normaliseSpeechRate(raw):([1,1.25,1.5,1.75].includes(Number(raw))?Number(raw):1)}catch(_){return 1}}
+function savePreferredSpeechRate(rate){try{localStorage.setItem(ESSAY_SPEECH_RATE_PREF_KEY,String(rate))}catch(_){}}
+function loadAudioProgressMap(){try{const raw=localStorage.getItem(ESSAY_AUDIO_PROGRESS_KEY);if(!raw)return {};const parsed=JSON.parse(raw);return window.essayStudyTools?.normaliseAudioProgressMap?window.essayStudyTools.normaliseAudioProgressMap(parsed):(parsed&&typeof parsed.items==='object'?parsed.items:{})}catch(_){return {}}}
+function saveAudioProgressMap(map){try{localStorage.setItem(ESSAY_AUDIO_PROGRESS_KEY,JSON.stringify({v:1,items:map||{}}))}catch(_){}}
+function isSafariInstallDismissed(){try{return localStorage.getItem(SAFARI_INSTALL_DISMISSED_KEY)==='1'}catch(_){return false}}
+function dismissSafariInstall(){try{localStorage.setItem(SAFARI_INSTALL_DISMISSED_KEY,'1')}catch(_){}}
+let safariInstallEligible=false;
 const state = {
-  questions: [], essayAudioManifest: { version: 1, items: {} }, view: 'library', stack: [], currentList: [], currentIndex: 0,
+  questions: [], essayAudioManifest: { version: 1, items: {} }, audioProgress: loadAudioProgressMap(), essayListFilter: 'all',
+  view: 'library', stack: [], currentList: [], currentIndex: 0,
   favorites: new Set(), wrong: new Set(), answered: 0, correct: 0, attempts: [], reviews: [], mockExams: [], essayPractices: [], resume: null, plan: {weeklyGoal:120,startDate:null}, notes:{}, tags:{}, customTags:[], errataNotes:{}, filters:{},
   selected: null, submitted: false, examType: 'socialWorker', activeMockId: null, mockIndex: 0, essayStartedAt: null, essayInterval: null,
   essayBlindMode: false, essayRevealedStages: new Set(), essayLastQuestionId: null,
-  essaySpeech: { status: 'idle', mode: 'tts', rate: 1, continuous: loadPreferredAutoNext(), voiceName: loadPreferredVoiceName(), activeSegment: null, activeLabel: '', statusNote: '', mp3Failed: false, chunks: [], chunkIndex: 0, sessionId: 0, questionId: null, autoNextTimer: null, pauseTimer: null, audioEntry: null, audioUrls: [], audioUrlIndex: 0, audioErrors: [], currentTime: 0, duration: 0, seeking: false }
+  essaySpeech: { status: 'idle', mode: 'tts', rate: loadPreferredSpeechRate(), continuous: loadPreferredAutoNext(), voiceName: loadPreferredVoiceName(), activeSegment: null, activeLabel: '', statusNote: '', mp3Failed: false, chunks: [], chunkIndex: 0, sessionId: 0, questionId: null, autoNextTimer: null, pauseTimer: null, loadTimer: null, audioEntry: null, audioUrls: [], audioUrlIndex: 0, audioErrors: [], currentTime: 0, duration: 0, pendingSeekTime: null, seeking: false, lastSavedAt: 0, lastSavedTime: -1 }
 };
 const socialSubjects = ['社會工作','人類行為與社會環境','社會工作直接服務','社會工作研究方法','社會政策與社會立法'];
 const publicSubjects = ['社會福利政策與法規','社會工作實務'];
@@ -40,11 +51,25 @@ function save(){window.learningDataStore.save(learningSnapshot()).catch(()=>{});
 function shuffle(items){const a=[...items];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function push(view, data={}){if(state.view==='question'&&view!=='question')stopEssaySpeech();state.stack.push({view:state.view});Object.assign(state,data);state.view=view;render()}
 function root(view){stopEssaySpeech();state.view=view;state.stack=[];state.selected=null;state.submitted=false;render()}
+function syncSafariInstallBanner(){
+  const el=$('#safariInstall');
+  if(!el)return;
+  const shouldShow=safariInstallEligible&&!isSafariInstallDismissed()&&state.view!=='question';
+  el.classList.toggle('hidden',!shouldShow);
+}
 function render(){
   app.dataset.view=state.view;
+  if(document.body)document.body.dataset.view=state.view;
   back.classList.toggle('hidden', !state.stack.length); tabs.classList.toggle('hidden', state.view==='question');
-  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===state.view));
+  document.querySelectorAll('[data-tab]').forEach(b=>{
+    const active=b.dataset.tab===state.view;
+    b.classList.toggle('active',active);
+    if(active)b.setAttribute('aria-current','page');
+    else b.removeAttribute('aria-current');
+  });
   ({library:renderLibrary,wrong:()=>renderList('錯題複習',examQuestions().filter(q=>state.wrong.has(q.id))),favorites:()=>renderList('收藏題目',examQuestions().filter(q=>state.favorites.has(q.id))),knowledge:renderKnowledge,stats:renderStats,subject:renderSubject,list:()=>renderList(state.listTitle,state.currentList),question:renderQuestion,data:renderDataManagement,mockSetup:renderMockSetup,mock:renderMock,mockResult:renderMockResult}[state.view]||renderLibrary)();
+  syncSafariInstallBanner();
+  syncEssayMiniPlayerUI();
   scrollTo(0,0);
 }
 function renderKnowledge(){
@@ -83,13 +108,21 @@ function renderLibrary(){
   const today=new Date(),days=Math.max(0,Math.ceil((Date.UTC(2027,1,20)-Date.UTC(today.getFullYear(),today.getMonth(),today.getDate()))/86400000)),due=studyEngine.dueReviews(state.reviews,today,state.examType),weak=studyEngine.subjectStats(state.attempts,state.examType)[0],resume=state.resume&&state.resume.examType===state.examType?state.resume:null;
   title.textContent=config.label;
   const accuracy=state.answered?Math.round(state.correct/state.answered*100):0;
+  const examEssays=questions.filter(q=>q.type==='essay');
+  const audioSummary=window.essayStudyTools?.summarizeEssayAudioProgress
+    ? window.essayStudyTools.summarizeEssayAudioProgress(examEssays,state.audioProgress)
+    : {total:examEssays.length,completed:0,inProgress:0,unheard:examEssays.length};
+  const audioPct=audioSummary.total?Math.round((audioSummary.completed/audioSummary.total)*100):0;
+  const essayProgressText=audioSummary.total
+    ? `有聲課已聽完 ${audioSummary.completed} / ${audioSummary.total} 題${audioSummary.inProgress?`・${audioSummary.inProgress} 題續聽中`:''}`
+    : '查看 AI 擬答架構與參考答案';
   app.innerHTML=`<section class="exam-switcher" aria-label="選擇考試類別"><div><span class="eyebrow">考試類別</span><strong>選擇你的備考目標</strong></div>${Object.entries(examConfigs).map(([key,c])=>`<button class="exam-choice ${key===state.examType?'active':''} ${c.accent}" data-exam="${key}"><span class="exam-choice-icon">${key==='socialWorker'?'社':'公'}</span><span><b>${c.label}</b><small>${key==='socialWorker'?'專技高考・五大科目':'高考三級・兩大專業科目'}</small></span><i>${key===state.examType?'✓':'→'}</i></button>`).join('')}</section>
   ${state.examType==='socialWorker'?`<section class="study-dashboard"><div><span>116年第一次考試倒數</span><strong>${days} 天</strong><small>2027 年 2 月 20 日</small></div><button id="reviewDue"><span>今日待複習</span><strong>${due.length} 題</strong><small>${weak?`優先：${esc(weak.subject)}`:'先完成第一題練習'}</small></button><div><span>本週目標</span><strong>${state.plan.weeklyGoal} 題</strong><button id="editPlan">調整 14 週計畫</button></div></section><section class="card daily-tasks"><h3>今日任務</h3>${studyEngine.dailyTasks(learningSnapshot()).map(task=>`<button class="row task" data-task="${task.kind}">${esc(task.label)} <strong>${task.count}</strong></button>`).join('')}<button id="sprintMode" class="row task">考前衝刺模式：弱科＋到期錯題</button></section><details class="card plan-card"><summary>14 週每日備考計畫</summary><p class="muted">起始日：${esc(state.plan.startDate||'2026-11-14')}・每週目標：${state.plan.weeklyGoal} 題；每日約 ${Math.ceil(state.plan.weeklyGoal/6)} 題，並依錯題與弱科動態調整。</p>${buildPlan().map(item=>`<div>第 ${item.week} 週｜${esc(item.focus)}｜每日 ${Math.ceil(item.count/6)} 題＋1 題申論</div>`).join('')}</details>${resume?`<button class="row resume-card" id="resume"><span class="quick-icon">↺</span><div><span class="eyebrow">接續練習</span><h3>${esc(resume.listTitle||'上次題單')}</h3><p>從第 ${resume.currentIndex+1} 題繼續</p></div><b>繼續 →</b></button>`:''}`:''}
   <section class="hero ${config.accent}"><div><span class="eyebrow">${config.period} ${config.label}</span><h2>${isPublic?'準備公職社工師，從歷屆申論開始':'今天想從哪裡開始？'}</h2><p>${isPublic?'收錄考選部近五年正式試題，附 AI 擬答方向與參考答案。':'整合 2021–2026 歷屆試題、完整詳解與申論擬答。'}</p></div><div class="hero-stats"><div><strong>${questions.length.toLocaleString()}</strong><span>收錄題數</span></div><div><strong>${subjects.length}</strong><span>專業科目</span></div><div><strong>${config.period}</strong><span>收錄年度</span></div></div></section>
-  <div class="desktop-toolbar"><div><h2>題庫總覽</h2><p>依科目練習，或直接開始今日測驗</p></div><label class="search-wrap"><span>⌕</span><input class="search" id="search" type="search" placeholder="搜尋題目、筆記或標籤"></label></div>
-  <section class="filter-panel"><select id="filterSubject"><option value="">全部科目</option>${subjects.map(s=>`<option>${esc(s)}</option>`).join('')}</select><select id="filterYear"><option value="">全部年度</option>${[...new Set(questions.map(q=>q.year))].sort((a,b)=>b-a).map(y=>`<option value="${y}">${y} 年</option>`).join('')}</select><select id="filterType"><option value="">全部題型</option><option value="multipleChoice">選擇題</option><option value="essay">申論題</option></select><select id="filterStatus"><option value="">全部學習狀態</option><option value="unanswered">未作答</option><option value="wrong">錯題</option><option value="favorite">收藏</option><option value="due">到期複習</option></select><button class="row" id="applyFilters">搜尋／篩選</button></section>
+  <div class="desktop-toolbar"><div><h2>題庫總覽</h2><p>依科目練習，或直接開始今日測驗</p></div><label class="search-wrap"><span>⌕</span><input class="search" id="search" type="search" placeholder="搜尋題目、筆記或標籤" aria-label="搜尋題目、筆記或標籤"></label></div>
+  <section class="filter-panel" aria-label="題庫條件篩選"><select id="filterSubject" aria-label="篩選科目"><option value="">全部科目</option>${subjects.map(s=>`<option>${esc(s)}</option>`).join('')}</select><select id="filterYear" aria-label="篩選年度"><option value="">全部年度</option>${[...new Set(questions.map(q=>q.year))].sort((a,b)=>b-a).map(y=>`<option value="${y}">${y} 年</option>`).join('')}</select><select id="filterType" aria-label="篩選題型"><option value="">全部題型</option><option value="multipleChoice">選擇題</option><option value="essay">申論題</option></select><select id="filterStatus" aria-label="篩選學習狀態"><option value="">全部學習狀態</option><option value="unanswered">未作答</option><option value="wrong">錯題</option><option value="favorite">收藏</option><option value="due">到期複習</option></select><button class="row" id="applyFilters">搜尋／篩選</button></section>
   <section class="quick-grid"><button class="row quick-card primary-quick" id="random"><span class="quick-icon">↝</span><div><span class="eyebrow">快速開始</span><h3>${isPublic?'10 題隨機申論複習':'40 題隨機練習'}</h3><p>${isPublic?'從兩科近五年試題隨機抽題':'從所有歷屆選擇題智慧抽題'}</p></div><b>開始 →</b></button>
-  <button class="row quick-card" id="essays"><span class="quick-icon">✎</span><div><span class="eyebrow">申論專區</span><h3>申論題總覽</h3><p>查看 AI 擬答架構與參考答案</p></div><b>瀏覽 →</b></button>
+  <button class="row quick-card" id="essays"><span class="quick-icon">🎧</span><div><span class="eyebrow">申論有聲課專區</span><h3>申論題總覽</h3><p>${esc(essayProgressText)}</p>${audioSummary.total?`<div class="essay-mini-progress" aria-hidden="true"><i style="width:${audioPct}%"></i></div>`:''}</div><b>瀏覽 →</b></button>
   <button class="row quick-card" id="mockStart"><span class="quick-icon">◷</span><div><span class="eyebrow">國考模擬</span><h3>40 題分科模擬</h3><p>計時、標記待檢查，交卷後查看詳解</p></div><b>開始 →</b></button>
   <button class="row quick-card" id="dataManagement"><span class="quick-icon">⇅</span><div><span class="eyebrow">資料保護</span><h3>備份與還原</h3><p>匯出或合併匯入本機學習紀錄</p></div><b>管理 →</b></button></section>
   <div class="section-heading"><div><span class="section-title">${isPublic?'兩大專業科目':'五大科目'}</span><p>選擇科目查看歷屆試題與隨機練習</p></div><span class="desktop-only">${config.period.replace('–',' — ')}</span></div><section class="subject-grid ${isPublic?'public-subject-grid':''}">${subjects.map((s,i)=>`<button class="row subject ${isPublic?'public-subject':''}" data-subject="${esc(s)}"><span class="subject-index">0${i+1}</span><div class="subject-copy"><span class="subject-kind">${subjectInfo[s][0]}</span><h3>${esc(s)}</h3><p>${subjectInfo[s][1]}</p></div><div class="subject-tail"><strong>${questions.filter(q=>q.subject===s).length}</strong><span>題</span><i>→</i></div></button>`).join('')}</section>`;
@@ -116,13 +149,63 @@ function renderSubject(){
   $('#subjectRandom').onclick=()=>openList(`${s}隨機練習`,shuffle(qs.filter(q=>isPublic?q.type==='essay':q.type==='multipleChoice')).slice(0,isPublic?10:40));
   document.querySelectorAll('.exam').forEach(b=>b.onclick=()=>openList(`${groups[b.dataset.key][0].year} 第 ${groups[b.dataset.key][0].session} 次`,groups[b.dataset.key]));
 }
-function openList(name,items,navigate=true){state.currentList=items;state.listTitle=name;if(navigate)push('list');else{state.stack.push({view:'library'});state.view='list';render()}}
+function openList(name,items,navigate=true){state.currentList=items;state.listTitle=name;state.essayListFilter='all';if(navigate)push('list');else{state.stack.push({view:'library'});state.view='list';render()}}
+function getQuestionAudioStatus(qid){
+  const rec=state.audioProgress[qid];
+  return window.essayStudyTools?.getEssayAudioStatus?window.essayStudyTools.getEssayAudioStatus(rec):'unheard';
+}
+function renderEssayListenPillHtml(qid){
+  const status=getQuestionAudioStatus(qid);
+  const rec=state.audioProgress[qid];
+  if(status==='completed')return '<span class="essay-listen-pill is-done">✓ 已聽完</span>';
+  if(status==='in_progress')return `<span class="essay-listen-pill is-progress">🎧 續聽 ${formatAudioTimeText(rec?.t||0)}</span>`;
+  return '<span class="essay-listen-pill is-unheard">未聽</span>';
+}
 function renderList(name,items){
   title.textContent=name;
   const config=activeConfig();
   const choices=items.filter(q=>q.type==='multipleChoice');
-  app.innerHTML=items.length?`<div class="list-summary"><div><span class="track-chip ${config.accent}">${config.label}</span><span class="eyebrow">練習題單</span><h2>${esc(name)}</h2></div><strong>${items.length}<small> 題</small></strong></div>${choices.length===40?'<button class="primary" id="paperMode">以完整歷屆試卷作答</button>':''}<section class="question-grid">${items.map((q,i)=>`<button class="row question-link ${q.type==='essay'?'essay':''}" data-i="${i}"><div class="question-number">${q.type==='essay'?'✎':String(i+1).padStart(2,'0')}</div><div class="question-preview"><span class="badge">${q.type==='essay'?'申論・含 AI 擬答與參考答案':'官方第 '+q.number+' 題・題單 '+(i+1)}</span><p>${esc(q.prompt)}</p><div class="meta">${q.year}・第 ${q.session} 次・${esc(q.subject)}</div></div><span class="row-arrow">→</span></button>`).join('')}</section>`:'<div class="empty">目前沒有題目</div>';
-  document.querySelectorAll('.question-link').forEach(b=>b.onclick=()=>{state.currentList=items;state.currentIndex=+b.dataset.i;state.selected=null;state.submitted=false;saveResume();push('question')});
+  const essayItems=items.filter(q=>q.type==='essay');
+  const isEssayList=items.length>0&&essayItems.length===items.length;
+  const filter=isEssayList?(state.essayListFilter||'all'):'all';
+  const audioSum=isEssayList&&window.essayStudyTools?.summarizeEssayAudioProgress
+    ? window.essayStudyTools.summarizeEssayAudioProgress(essayItems,state.audioProgress)
+    : null;
+  const visibleItems=isEssayList&&filter!=='all'
+    ? items.filter(q=>getQuestionAudioStatus(q.id)===filter)
+    : items;
+  const pendingEssays=isEssayList
+    ? items.filter(q=>getQuestionAudioStatus(q.id)!=='completed')
+    : [];
+  const filterBarHtml=isEssayList&&audioSum
+    ? `<section class="essay-list-filters" aria-label="申論聽課進度篩選">
+        <div class="essay-filter-chips" role="group" aria-label="收聽狀態篩選">
+          <button type="button" class="essay-filter-chip ${filter==='all'?'active':''}" data-essay-filter="all" aria-pressed="${filter==='all'}">全部 ${audioSum.total}</button>
+          <button type="button" class="essay-filter-chip ${filter==='unheard'?'active':''}" data-essay-filter="unheard" aria-pressed="${filter==='unheard'}">未聽 ${audioSum.unheard}</button>
+          <button type="button" class="essay-filter-chip ${filter==='in_progress'?'active':''}" data-essay-filter="in_progress" aria-pressed="${filter==='in_progress'}">續聽中 ${audioSum.inProgress}</button>
+          <button type="button" class="essay-filter-chip ${filter==='completed'?'active':''}" data-essay-filter="completed" aria-pressed="${filter==='completed'}">已聽完 ${audioSum.completed}</button>
+        </div>
+        ${pendingEssays.length?`<button type="button" class="essay-sprint-btn essay-speech-play essay-play-unheard" id="playUnheardEssays">🎧 連播未聽申論（${pendingEssays.length} 題）</button>`:''}
+      </section>`
+    : '';
+  app.innerHTML=items.length?`<div class="list-summary"><div><span class="track-chip ${config.accent}">${config.label}</span><span class="eyebrow">練習題單</span><h2>${esc(name)}</h2></div><strong>${visibleItems.length}<small> 題</small></strong></div>${filterBarHtml}${choices.length===40?'<button class="primary" id="paperMode">以完整歷屆試卷作答</button>':''}${visibleItems.length?`<section class="question-grid">${visibleItems.map((q,i)=>`<button class="row question-link ${q.type==='essay'?'essay':''}" data-i="${i}"><div class="question-number">${q.type==='essay'?'✎':String(i+1).padStart(2,'0')}</div><div class="question-preview"><div class="question-link-head"><span class="badge">${q.type==='essay'?'申論・含 AI 擬答與名師有聲課':'官方第 '+q.number+' 題・題單 '+(i+1)}</span>${q.type==='essay'?renderEssayListenPillHtml(q.id):''}</div><p>${esc(q.prompt)}</p><div class="meta">${q.year}・第 ${q.session} 次・${esc(q.subject)}</div></div><span class="row-arrow">→</span></button>`).join('')}</section>`:'<div class="empty">此收聽狀態目前沒有題目，點「全部」可查看完整題單。</div>'}`:'<div class="empty">目前沒有題目</div>';
+  document.querySelectorAll('[data-essay-filter]').forEach(btn=>btn.onclick=()=>{state.essayListFilter=btn.dataset.essayFilter;renderList(name,items)});
+  if($('#playUnheardEssays'))$('#playUnheardEssays').onclick=()=>{
+    const sorted=[...pendingEssays].sort((a,b)=>{
+      const sa=getQuestionAudioStatus(a.id)==='in_progress'?0:1;
+      const sb=getQuestionAudioStatus(b.id)==='in_progress'?0:1;
+      return sa-sb;
+    });
+    if(!sorted.length)return;
+    state.currentList=sorted;
+    state.currentIndex=0;
+    state.selected=null;
+    state.submitted=false;
+    saveResume();
+    push('question');
+    startEssaySpeech(sorted[0]);
+  };
+  document.querySelectorAll('.question-link').forEach(b=>b.onclick=()=>{state.currentList=visibleItems;state.currentIndex=+b.dataset.i;state.selected=null;state.submitted=false;saveResume();push('question')});
   if($('#paperMode'))$('#paperMode').onclick=()=>{const mock={id:`paper-${Date.now()}`,subject:choices[0].subject,examType:examOf(choices[0]),questionIds:choices.map(q=>q.id),answers:{},flagged:[],startedAt:new Date().toISOString(),elapsedSeconds:0,paperTitle:name,mode:'historicalPaper'};state.mockExams.push(mock);state.activeMockId=mock.id;state.mockIndex=0;save();push('mock')};
 }
 const ESSAY_STAGES=(window.essayStudyTools?.ESSAY_STAGES)||[
@@ -144,9 +227,90 @@ function formatRateLabel(rate){
   const n=Number(rate)||1;
   return n===1?'1.0x':`${n}x`;
 }
-let lectureAudioEl=null, lectureAudioSwitching=false;
+let lectureAudioEl=null, lectureAudioSwitching=false, miniPlayerScrollPending=false;
 function extractUrlHostLabel(url){
   try{return new URL(url).hostname}catch(_){return 'audio'}
+}
+function getQuestionAudioProgress(qid){
+  return qid&&state.audioProgress?state.audioProgress[qid]||null:null;
+}
+function recordEssayAudioProgress(qid,currentTime,duration,options={}){
+  if(!qid)return;
+  const nowMs=Date.now();
+  const sp=state.essaySpeech;
+  const force=Boolean(options.force||options.completed===true||options.completed===false);
+  const t=Math.max(0,Number(currentTime)||0);
+  const d=Math.max(0,Number(duration)||0);
+  if(!force){
+    if(nowMs-sp.lastSavedAt<5000&&Math.abs(t-sp.lastSavedTime)<2)return;
+  }
+  const prevDone=Boolean(state.audioProgress[qid]?.done);
+  if(window.essayStudyTools?.upsertAudioProgress){
+    state.audioProgress=window.essayStudyTools.upsertAudioProgress(state.audioProgress,qid,{
+      currentTime:t,
+      duration:d,
+      completed:options.completed,
+      nowSec:Math.floor(nowMs/1000)
+    });
+  }else{
+    state.audioProgress[qid]={t:Math.floor(t),d:Math.floor(d),done:Boolean(options.completed),u:Math.floor(nowMs/1000)};
+  }
+  sp.lastSavedAt=nowMs;
+  sp.lastSavedTime=t;
+  saveAudioProgressMap(state.audioProgress);
+  const nextDone=Boolean(state.audioProgress[qid]?.done);
+  if(prevDone!==nextDone)syncEssayListenedButtonUI();
+}
+function flushEssayAudioProgress(completed=false){
+  const sp=state.essaySpeech;
+  if(sp.mode!=='mp3'||!sp.questionId)return;
+  if(!completed&&sp.pendingSeekTime!==null)return;
+  const rawT=lectureAudioEl&&Number.isFinite(lectureAudioEl.currentTime)?lectureAudioEl.currentTime:sp.currentTime;
+  const rawD=lectureAudioEl&&Number.isFinite(lectureAudioEl.duration)&&lectureAudioEl.duration>0?lectureAudioEl.duration:sp.duration;
+  if(!completed&&rawT<1&&rawD<=0)return;
+  recordEssayAudioProgress(sp.questionId,rawT,rawD,{completed:completed?true:undefined,force:true});
+}
+function toggleEssayListenedManual(q){
+  if(!q)return;
+  const prev=getQuestionAudioProgress(q.id);
+  const nextDone=!(prev&&prev.done);
+  recordEssayAudioProgress(q.id,nextDone?0:(prev?.t||0),prev?.d||state.essaySpeech.duration||0,{completed:nextDone,force:true});
+  syncEssayListenedButtonUI();
+}
+function syncEssayListenedButtonUI(){
+  const btn=$('#essayMarkListenedBtn');
+  if(!btn)return;
+  const curQ=state.currentList[state.currentIndex];
+  const done=Boolean(curQ&&getQuestionAudioStatus(curQ.id)==='completed');
+  btn.classList.toggle('is-done',done);
+  btn.setAttribute('aria-pressed',String(done));
+  btn.textContent=done?'✓ 已聽完':'○ 標記已聽完';
+}
+function clearLectureLoadTimer(){
+  const sp=state.essaySpeech;
+  if(sp.loadTimer){clearTimeout(sp.loadTimer);sp.loadTimer=null}
+}
+function armLectureLoadTimer(expectedSession,expectedUrlIndex){
+  clearLectureLoadTimer();
+  const sp=state.essaySpeech;
+  sp.loadTimer=setTimeout(()=>{
+    sp.loadTimer=null;
+    if(sp.sessionId!==expectedSession||sp.mode!=='mp3'||sp.status!=='playing')return;
+    if(lectureAudioEl&&lectureAudioEl.readyState>=2)return;
+    handleLectureAudioError(expectedUrlIndex,'timeout',expectedSession);
+  },15000);
+}
+function applyPendingResumeSeek(el){
+  const sp=state.essaySpeech;
+  if(sp.mode!=='mp3'||sp.pendingSeekTime===null)return;
+  const dur=Number.isFinite(el.duration)?el.duration:0;
+  if(dur<=0)return;
+  const target=Math.min(Math.max(0,sp.pendingSeekTime),Math.max(0,dur-2));
+  try{
+    el.currentTime=target;
+    sp.currentTime=target;
+    sp.pendingSeekTime=null;
+  }catch(_){}
 }
 function getLectureAudioEl(){
   if(lectureAudioEl)return lectureAudioEl;
@@ -164,30 +328,45 @@ function getLectureAudioEl(){
   el.addEventListener('loadedmetadata',()=>{
     const sp=state.essaySpeech;
     if(sp.mode!=='mp3')return;
+    clearLectureLoadTimer();
     sp.duration=Number.isFinite(el.duration)?el.duration:0;
-    sp.currentTime=Number.isFinite(el.currentTime)?el.currentTime:0;
-    try{el.playbackRate=sp.rate}catch(_){}
+    try{el.defaultPlaybackRate=sp.rate;el.playbackRate=sp.rate}catch(_){}
+    applyPendingResumeSeek(el);
+    if(sp.pendingSeekTime===null)sp.currentTime=Number.isFinite(el.currentTime)?el.currentTime:0;
     syncEssayAudioProgressUI();
+    syncEssayMiniPlayerUI();
     updateMediaSessionPositionState();
+  });
+  el.addEventListener('canplay',()=>{
+    const sp=state.essaySpeech;
+    if(sp.mode!=='mp3')return;
+    clearLectureLoadTimer();
+    try{if(el.playbackRate!==sp.rate)el.playbackRate=sp.rate}catch(_){}
+    applyPendingResumeSeek(el);
   });
   el.addEventListener('durationchange',()=>{
     const sp=state.essaySpeech;
     if(sp.mode!=='mp3')return;
     sp.duration=Number.isFinite(el.duration)?el.duration:0;
     syncEssayAudioProgressUI();
+    syncEssayMiniPlayerUI();
     updateMediaSessionPositionState();
   });
   el.addEventListener('timeupdate',()=>{
     const sp=state.essaySpeech;
-    if(sp.mode!=='mp3'||sp.seeking)return;
+    if(sp.mode!=='mp3'||sp.seeking||sp.pendingSeekTime!==null)return;
     sp.currentTime=Number.isFinite(el.currentTime)?el.currentTime:0;
     if(Number.isFinite(el.duration)&&el.duration>0)sp.duration=el.duration;
+    recordEssayAudioProgress(sp.questionId,sp.currentTime,sp.duration,{force:false});
     syncEssayAudioProgressUI();
+    syncEssayMiniPlayerUI();
   });
   el.addEventListener('playing',()=>{
     const sp=state.essaySpeech;
     if(sp.mode!=='mp3')return;
+    clearLectureLoadTimer();
     lectureAudioSwitching=false;
+    try{el.defaultPlaybackRate=sp.rate;el.playbackRate=sp.rate}catch(_){}
     sp.status='playing';
     sp.statusNote='';
     sp.mp3Failed=false;
@@ -199,6 +378,7 @@ function getLectureAudioEl(){
   el.addEventListener('pause',()=>{
     const sp=state.essaySpeech;
     if(sp.mode!=='mp3'||lectureAudioSwitching||el.ended||sp.status==='idle')return;
+    flushEssayAudioProgress(false);
     sp.status='paused';
     sp.statusNote='';
     const cur=state.currentList[state.currentIndex];
@@ -206,18 +386,24 @@ function getLectureAudioEl(){
     updateMediaSessionPositionState();
     syncEssaySpeechUI(false);
   });
-  el.addEventListener('seeked',()=>updateMediaSessionPositionState());
+  el.addEventListener('seeked',()=>{
+    flushEssayAudioProgress(false);
+    updateMediaSessionPositionState();
+  });
   el.addEventListener('ratechange',()=>updateMediaSessionPositionState());
   el.addEventListener('ended',()=>{
     const sp=state.essaySpeech;
+    clearLectureLoadTimer();
     if(sp.mode!=='mp3'||sp.status==='idle')return;
+    flushEssayAudioProgress(true);
     handleLectureAudioEnded();
   });
   el.addEventListener('error',()=>{
     const sp=state.essaySpeech;
+    clearLectureLoadTimer();
     if(sp.mode!=='mp3'||lectureAudioSwitching||sp.status==='idle')return;
     const code=el.error&&typeof el.error.code==='number'?el.error.code:'err';
-    handleLectureAudioError(sp.audioUrlIndex,code);
+    handleLectureAudioError(sp.audioUrlIndex,code,sp.sessionId);
   });
   lectureAudioEl=el;
   return el;
@@ -234,6 +420,7 @@ function syncEssayAudioProgressUI(){
   if(seekEl&&!sp.seeking){
     seekEl.value=dur>0?String(Math.min(1000,Math.max(0,Math.round((cur/dur)*1000)))):'0';
     seekEl.disabled=!(isCurrentTrack&&dur>0);
+    seekEl.setAttribute('aria-valuetext',dur>0?`${formatAudioTimeText(cur)} / ${formatAudioTimeText(dur)}`:'尚未載入');
   }
   const backBtn=$('#essayAudioSeekBack'), fwdBtn=$('#essayAudioSeekFwd');
   if(backBtn)backBtn.disabled=!(isCurrentTrack&&dur>0);
@@ -263,21 +450,24 @@ function seekLectureAudioBy(deltaSeconds){
   syncEssayAudioProgressUI();
   updateMediaSessionPositionState();
 }
-function handleLectureAudioError(expectedUrlIndex,diagCode){
+function handleLectureAudioError(expectedUrlIndex,diagCode,expectedSession){
   const sp=state.essaySpeech;
+  if(typeof expectedSession==='number'&&expectedSession!==sp.sessionId)return;
   const cur=state.currentList[state.currentIndex];
   if(!cur||cur.id!==sp.questionId)return;
   // Prevent double-handling when both <audio> error event and play() Promise rejection fire for the same URL
   if(typeof expectedUrlIndex==='number'&&expectedUrlIndex!==sp.audioUrlIndex)return;
+  clearLectureLoadTimer();
   const failedUrl=sp.audioUrls[sp.audioUrlIndex]||'';
   const host=extractUrlHostLabel(failedUrl);
   const resolvedCode=diagCode!==undefined?diagCode:(lectureAudioEl?.error?.code??'err');
   if(!Array.isArray(sp.audioErrors))sp.audioErrors=[];
   sp.audioErrors.push(`${host} [code:${resolvedCode}]`);
-  if(sp.audioUrlIndex+1<sp.audioUrls.length){
+  if(navigator.onLine!==false&&sp.audioUrlIndex+1<sp.audioUrls.length){
     sp.audioUrlIndex++;
     const nextIdx=sp.audioUrlIndex;
     const nextUrl=sp.audioUrls[nextIdx];
+    const mySession=sp.sessionId;
     const el=getLectureAudioEl();
     if(el){
       lectureAudioSwitching=true;
@@ -285,13 +475,15 @@ function handleLectureAudioError(expectedUrlIndex,diagCode){
       syncEssaySpeechUI(false);
       el.removeAttribute('crossorigin');
       el.src=nextUrl;
-      el.playbackRate=sp.rate;
+      try{el.defaultPlaybackRate=sp.rate;el.playbackRate=sp.rate}catch(_){}
       lectureAudioSwitching=false;
+      armLectureLoadTimer(mySession,nextIdx);
       const p=el.play();
       if(p&&typeof p.catch==='function')p.catch(err=>{
         if(err&&err.name==='AbortError')return;
+        if(sp.sessionId!==mySession)return;
         const code=el.error&&typeof el.error.code==='number'?el.error.code:(err?.name||'play');
-        handleLectureAudioError(nextIdx,code);
+        handleLectureAudioError(nextIdx,code,mySession);
       });
       return;
     }
@@ -302,6 +494,7 @@ function handleLectureAudioError(expectedUrlIndex,diagCode){
   updateEssayMediaSession(null,'none');
   sp.status='idle';
   sp.mode='tts';
+  sp.pendingSeekTime=null;
   sp.mp3Failed=true;
   sp.statusNote=navigator.onLine===false
     ? `目前離線無法載入雲端 MP3，請點下方按鈕改用內建語音朗讀${diagSummary}`
@@ -427,6 +620,8 @@ function syncEssaySpeechUI(scrollActive=false){
   const fallbackBtn=$('#essayUseTtsFallback');
   if(fallbackBtn)fallbackBtn.classList.toggle('hidden',!(sp.mp3Failed&&isSpeechSupported()));
   syncEssayAudioProgressUI();
+  syncEssayListenedButtonUI();
+  syncEssayMiniPlayerUI();
   let activeEl=null;
   document.querySelectorAll('[data-speech-segment]').forEach(el=>{
     const match=Boolean(sp.mode==='tts'&&sp.activeSegment&&el.dataset.speechSegment===sp.activeSegment);
@@ -493,7 +688,9 @@ function stopSilentAudioKeepAlive(){
 function navigateEssayForSpeech(targetIndex){
   if(targetIndex<0||targetIndex>=state.currentList.length)return;
   const sp=state.essaySpeech;
+  flushEssayAudioProgress(false);
   clearSpeechTimers();
+  clearLectureLoadTimer();
   sp.sessionId++;
   if(isSpeechSupported()){try{window.speechSynthesis.cancel()}catch(_){}}
   state.currentIndex=targetIndex;
@@ -504,22 +701,28 @@ function navigateEssayForSpeech(targetIndex){
   // Start next track synchronously on the SAME <audio> element BEFORE re-rendering DOM
   // so iOS Safari keeps lock-screen background audio session alive seamlessly.
   const nextEntry=getEssayAudioEntry(nextQ);
-  if(nextEntry){
+  if(nextEntry&&navigator.onLine!==false){
     startMp3EssayAudio(nextQ,nextEntry);
     renderQuestion();
+  }else if(nextEntry&&navigator.onLine===false&&isSpeechSupported()){
+    renderQuestion();
+    startTtsEssaySpeech(nextQ,'目前為離線狀態，已自動切換為內建語音續播');
   }else{
     renderQuestion();
     startTtsEssaySpeech(nextQ);
   }
+}
+function resolveAppAssetUrl(relPath){
+  try{return new URL(relPath,window.location.href).href}catch(_){return relPath}
 }
 function updateEssayMediaSession(q,playbackState){
   if(typeof navigator==='undefined'||!('mediaSession'in navigator))return;
   try{
     const ms=navigator.mediaSession;
     ms.playbackState=playbackState;
+    const sp=state.essaySpeech;
     if(q&&typeof window.MediaMetadata==='function'){
       const examLabel=examConfigs[examOf(q)]?.label||'社工師考試';
-      const sp=state.essaySpeech;
       const entry=sp.mode==='mp3'?(sp.audioEntry||getEssayAudioEntry(q)):null;
       const stageInfo=sp.mode==='mp3'
         ? (entry?.title?`・${entry.title}`:'・名師有聲課')
@@ -529,8 +732,8 @@ function updateEssayMediaSession(q,playbackState){
         artist:sp.mode==='mp3'?'2027 社工師申論名師有聲課（MP3）':'台灣社工師歷屆題庫・申論聽讀',
         album:examLabel,
         artwork:[
-          {src:'./icon-192.png',sizes:'192x192',type:'image/png'},
-          {src:'./icon-512.png',sizes:'512x512',type:'image/png'}
+          {src:resolveAppAssetUrl('./icon-192.png'),sizes:'192x192',type:'image/png'},
+          {src:resolveAppAssetUrl('./icon-512.png'),sizes:'512x512',type:'image/png'}
         ]
       });
     }
@@ -554,19 +757,22 @@ function updateEssayMediaSession(q,playbackState){
       const pos=window.essayStudyTools?window.essayStudyTools.essayPositionInfo(state.currentList,state.currentIndex):{nextIndex:-1};
       if(pos.nextIndex>=0)navigateEssayForSpeech(pos.nextIndex);
     });
-    safeHandler('seekbackward',details=>seekLectureAudioBy(-(details?.seekOffset||15)));
-    safeHandler('seekforward',details=>seekLectureAudioBy(details?.seekOffset||15));
-    safeHandler('seekto',details=>{
-      const sp=state.essaySpeech;
-      if(sp.mode!=='mp3'||!lectureAudioEl||typeof details?.seekTime!=='number')return;
-      const dur=Number.isFinite(lectureAudioEl.duration)?lectureAudioEl.duration:sp.duration;
-      if(!dur||dur<=0)return;
-      const clamped=Math.min(dur,Math.max(0,details.seekTime));
-      try{lectureAudioEl.currentTime=clamped}catch(_){}
-      sp.currentTime=clamped;
-      syncEssayAudioProgressUI();
-      updateMediaSessionPositionState();
-    });
+    if(sp.mode==='mp3'){
+      safeHandler('seekbackward',details=>seekLectureAudioBy(-(details?.seekOffset||15)));
+      safeHandler('seekforward',details=>seekLectureAudioBy(details?.seekOffset||15));
+      safeHandler('seekto',details=>{
+        if(sp.mode!=='mp3'||!lectureAudioEl||typeof details?.seekTime!=='number')return;
+        const dur=Number.isFinite(lectureAudioEl.duration)?lectureAudioEl.duration:sp.duration;
+        if(!dur||dur<=0)return;
+        const clamped=Math.min(dur,Math.max(0,details.seekTime));
+        try{lectureAudioEl.currentTime=clamped}catch(_){}
+        sp.currentTime=clamped;
+        syncEssayAudioProgressUI();
+        updateMediaSessionPositionState();
+      });
+    }else{
+      ['seekbackward','seekforward','seekto'].forEach(a=>safeHandler(a,null));
+    }
   }catch(_){}
 }
 function clearSpeechTimers(){
@@ -575,6 +781,7 @@ function clearSpeechTimers(){
   if(sp.pauseTimer){clearTimeout(sp.pauseTimer);sp.pauseTimer=null}
 }
 function stopLectureAudioOnly(){
+  clearLectureLoadTimer();
   if(!lectureAudioEl)return;
   lectureAudioSwitching=true;
   try{lectureAudioEl.pause()}catch(_){}
@@ -583,7 +790,9 @@ function stopLectureAudioOnly(){
 }
 function stopEssaySpeech(note=''){
   const sp=state.essaySpeech;
+  flushEssayAudioProgress(false);
   clearSpeechTimers();
+  clearLectureLoadTimer();
   stopSilentAudioKeepAlive();
   stopLectureAudioOnly();
   updateEssayMediaSession(null,'none');
@@ -601,8 +810,10 @@ function stopEssaySpeech(note=''){
   sp.audioEntry=null;
   sp.audioUrls=[];
   sp.audioUrlIndex=0;
+  sp.audioErrors=[];
   sp.currentTime=0;
   sp.duration=0;
+  sp.pendingSeekTime=null;
   sp.seeking=false;
   syncEssaySpeechUI(false);
 }
@@ -681,7 +892,7 @@ function speakCurrentEssayChunk(q){
   try{window.speechSynthesis.speak(utter)}
   catch(_){stopEssaySpeech('目前瀏覽器無法啟動語音合成')}
 }
-function startMp3EssayAudio(q,entry){
+function startMp3EssayAudio(q,entry,options={}){
   const el=getLectureAudioEl();
   if(!el||!entry||!entry.urls?.length){
     startTtsEssaySpeech(q);
@@ -689,39 +900,50 @@ function startMp3EssayAudio(q,entry){
   }
   const sp=state.essaySpeech;
   clearSpeechTimers();
+  clearLectureLoadTimer();
   stopSilentAudioKeepAlive();
   if(isSpeechSupported()){try{window.speechSynthesis.cancel()}catch(_){}}
   sp.sessionId++;
+  const mySession=sp.sessionId;
+  const savedRec=options.restart?null:getQuestionAudioProgress(q.id);
+  const resumeAt=window.essayStudyTools?.getResumeAudioTime?window.essayStudyTools.getResumeAudioTime(savedRec):0;
   sp.mode='mp3';
   sp.questionId=q.id;
   sp.audioEntry=entry;
   sp.audioUrls=entry.urls;
   sp.audioUrlIndex=0;
   sp.audioErrors=[];
-  sp.currentTime=0;
-  sp.duration=0;
+  sp.currentTime=resumeAt;
+  sp.duration=savedRec?.d||0;
+  sp.pendingSeekTime=resumeAt>0?resumeAt:null;
   sp.seeking=false;
+  sp.lastSavedAt=0;
+  sp.lastSavedTime=-1;
   sp.activeSegment=null;
   sp.activeLabel='';
   sp.chunks=[];
   sp.chunkIndex=0;
   sp.mp3Failed=false;
   sp.status='playing';
-  sp.statusNote=entry.sourceKind==='cdn'?'正在載入高速名師有聲課 MP3⋯':'正在載入雲端名師有聲課 MP3⋯';
+  sp.statusNote=resumeAt>0
+    ? `正在從 ${formatAudioTimeText(resumeAt)} 續播名師有聲課 MP3⋯`
+    : (entry.sourceKind==='cdn'?'正在載入高速名師有聲課 MP3⋯':'正在載入雲端名師有聲課 MP3⋯');
   lectureAudioSwitching=true;
   el.removeAttribute('crossorigin');
   el.src=entry.urls[0];
-  el.playbackRate=sp.rate;
+  try{el.defaultPlaybackRate=sp.rate;el.playbackRate=sp.rate}catch(_){}
   lectureAudioSwitching=false;
+  armLectureLoadTimer(mySession,0);
   updateEssayMediaSession(q,'playing');
   syncEssaySpeechUI(false);
   const playPromise=el.play();
   if(playPromise&&typeof playPromise.catch==='function'){
     playPromise.catch(err=>{
       if(err&&err.name==='AbortError')return;
+      if(sp.sessionId!==mySession)return;
       if(sp.mode==='mp3'&&sp.questionId===q.id){
         const code=el.error&&typeof el.error.code==='number'?el.error.code:(err?.name||'play');
-        handleLectureAudioError(0,code);
+        handleLectureAudioError(0,code,mySession);
       }
     });
   }
@@ -772,6 +994,7 @@ function pauseEssaySpeech(){
   const sp=state.essaySpeech;
   if(sp.status!=='playing')return;
   if(sp.mode==='mp3'&&lectureAudioEl){
+    flushEssayAudioProgress(false);
     lectureAudioSwitching=true;
     try{lectureAudioEl.pause()}catch(_){}
     lectureAudioSwitching=false;
@@ -796,14 +1019,16 @@ function pauseEssaySpeech(){
 function resumeEssaySpeech(q){
   const sp=state.essaySpeech;
   if(sp.mode==='mp3'&&sp.status==='paused'&&sp.questionId===q.id&&lectureAudioEl&&lectureAudioEl.src){
+    const mySession=sp.sessionId;
     sp.status='playing';
     sp.statusNote='';
-    try{lectureAudioEl.playbackRate=sp.rate}catch(_){}
+    try{lectureAudioEl.defaultPlaybackRate=sp.rate;lectureAudioEl.playbackRate=sp.rate}catch(_){}
     const p=lectureAudioEl.play();
     if(p&&typeof p.catch==='function')p.catch(err=>{
       if(err&&err.name==='AbortError')return;
+      if(sp.sessionId!==mySession)return;
       const code=lectureAudioEl.error&&typeof lectureAudioEl.error.code==='number'?lectureAudioEl.error.code:(err?.name||'play');
-      handleLectureAudioError(sp.audioUrlIndex,code);
+      handleLectureAudioError(sp.audioUrlIndex,code,mySession);
     });
     updateEssayMediaSession(q,'playing');
     syncEssaySpeechUI(false);
@@ -822,6 +1047,10 @@ function resumeEssaySpeech(q){
 }
 if(typeof document!=='undefined'){
   document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='hidden'){
+      flushEssayAudioProgress(false);
+      return;
+    }
     if(document.visibilityState!=='visible')return;
     const sp=state.essaySpeech;
     if(sp.mode==='mp3'){syncEssaySpeechUI(false);return}
@@ -840,8 +1069,9 @@ if(typeof document!=='undefined'){
 function setEssaySpeechRate(rate,q){
   const sp=state.essaySpeech;
   sp.rate=window.essayStudyTools?window.essayStudyTools.normaliseSpeechRate(rate):Number(rate)||1;
+  savePreferredSpeechRate(sp.rate);
   if(sp.mode==='mp3'&&lectureAudioEl){
-    try{lectureAudioEl.playbackRate=sp.rate}catch(_){}
+    try{lectureAudioEl.defaultPlaybackRate=sp.rate;lectureAudioEl.playbackRate=sp.rate}catch(_){}
     updateMediaSessionPositionState();
     syncEssaySpeechUI(false);
     return;
@@ -854,6 +1084,82 @@ function setEssaySpeechRate(rate,q){
   }else{
     syncEssaySpeechUI(false);
   }
+}
+function shouldShowEssayMiniPlayer(){
+  if(state.view!=='question')return false;
+  const q=state.currentList[state.currentIndex];
+  if(!q||q.type!=='essay')return false;
+  const sp=state.essaySpeech;
+  if(sp.questionId===q.id&&(sp.status==='playing'||sp.status==='paused'))return true;
+  const bar=$('.essay-sprint-bar');
+  if(!bar)return false;
+  const rect=bar.getBoundingClientRect();
+  return rect.bottom<70;
+}
+function syncEssayMiniPlayerUI(){
+  const bar=$('#essayMiniPlayer');
+  if(!bar)return;
+  const visible=shouldShowEssayMiniPlayer();
+  bar.classList.toggle('hidden',!visible);
+  if(document.body)document.body.classList.toggle('has-mini-player',visible);
+  if(!visible)return;
+  const q=state.currentList[state.currentIndex];
+  const sp=state.essaySpeech;
+  const isPlaying=sp.status==='playing'&&sp.questionId===q.id;
+  const isMp3Active=sp.mode==='mp3'&&sp.questionId===q.id;
+  const pos=window.essayStudyTools?window.essayStudyTools.essayPositionInfo(state.currentList,state.currentIndex):{nextIndex:-1};
+  const savedRec=getQuestionAudioProgress(q.id);
+  const cur=isMp3Active?sp.currentTime:(savedRec?.t||0);
+  const dur=isMp3Active?sp.duration:(savedRec?.d||0);
+  const pct=dur>0?Math.min(100,Math.max(0,Math.round((cur/dur)*100))):0;
+  const trackLabel=`${q.year}第${q.session}次｜${q.subject}`;
+  const timeText=dur>0?`${formatAudioTimeText(cur)} / ${formatAudioTimeText(dur)}`:(isPlaying?'播放中':'名師有聲課');
+  if(bar.dataset.qid!==q.id){
+    bar.dataset.qid=q.id;
+    bar.innerHTML=`<div class="mini-progress-track" aria-hidden="true"><i id="miniProgressFill" style="width:${pct}%"></i></div>
+      <div class="mini-audio-inner">
+        <button type="button" class="mini-audio-meta" data-mini-action="top" aria-label="捲回頂部有聲課控制列">
+          <strong id="miniTrackTitle">${esc(trackLabel)}</strong>
+          <span id="miniTrackTime">${esc(timeText)}</span>
+        </button>
+        <div class="mini-audio-controls">
+          <button type="button" class="mini-ctrl-btn" data-mini-action="back15" aria-label="倒退 15 秒" ${isMp3Active&&dur>0?'':'disabled'}>↺15</button>
+          <button type="button" class="mini-ctrl-btn mini-play-btn ${isPlaying?'is-active':''}" data-mini-action="toggle" aria-label="${isPlaying?'暫停':'播放'}" aria-pressed="${isPlaying}">${isPlaying?'⏸':'▶'}</button>
+          <button type="button" class="mini-ctrl-btn" data-mini-action="fwd15" aria-label="快轉 15 秒" ${isMp3Active&&dur>0?'':'disabled'}>15↻</button>
+          <button type="button" class="mini-ctrl-btn mini-rate-btn" data-mini-action="rate" aria-label="切換語速">${formatRateLabel(sp.rate)}</button>
+          <button type="button" class="mini-ctrl-btn" data-mini-action="next" aria-label="下一題申論" ${pos.nextIndex<0?'disabled':''}>⏭</button>
+        </div>
+      </div>`;
+    return;
+  }
+  const fill=$('#miniProgressFill');if(fill)fill.style.width=`${pct}%`;
+  const titleEl=$('#miniTrackTitle');if(titleEl)titleEl.textContent=trackLabel;
+  const timeEl=$('#miniTrackTime');if(timeEl)timeEl.textContent=timeText;
+  const playBtn=bar.querySelector('[data-mini-action="toggle"]');
+  if(playBtn){
+    playBtn.classList.toggle('is-active',isPlaying);
+    playBtn.setAttribute('aria-pressed',String(isPlaying));
+    playBtn.setAttribute('aria-label',isPlaying?'暫停':'播放');
+    playBtn.textContent=isPlaying?'⏸':'▶';
+  }
+  const backBtn=bar.querySelector('[data-mini-action="back15"]');
+  if(backBtn)backBtn.disabled=!(isMp3Active&&dur>0);
+  const fwdBtn=bar.querySelector('[data-mini-action="fwd15"]');
+  if(fwdBtn)fwdBtn.disabled=!(isMp3Active&&dur>0);
+  const rateBtn=bar.querySelector('[data-mini-action="rate"]');
+  if(rateBtn)rateBtn.textContent=formatRateLabel(sp.rate);
+  const nextBtn=bar.querySelector('[data-mini-action="next"]');
+  if(nextBtn)nextBtn.disabled=pos.nextIndex<0;
+}
+if(typeof window!=='undefined'){
+  window.addEventListener('scroll',()=>{
+    if(state.view!=='question'||miniPlayerScrollPending)return;
+    miniPlayerScrollPending=true;
+    requestAnimationFrame(()=>{
+      miniPlayerScrollPending=false;
+      syncEssayMiniPlayerUI();
+    });
+  },{passive:true});
 }
 function setEssaySpeechVoice(voiceName,q){
   const sp=state.essaySpeech;
@@ -893,7 +1199,7 @@ function renderEssayModelInnerHtml(q){
           <div><strong>🧠 骨架盲測練習中</strong><span>先看題目、段落標題與理論清單在腦中構思大綱，點擊單段卡片即可揭曉比對（已揭曉 ${revealedCount} / ${ESSAY_STAGES.length} 段）</span></div>
           <button type="button" class="essay-action-btn" id="toggleRevealAllStages">${allRevealed?'全部重遮':'全部揭曉'}</button>
         </div>
-        ${theoryHints.length?`<div class="essay-blind-hints"><small>💡 盲測回憶提示：核心理論與法規清單</small><div class="essay-chip-list">${theoryHints.map(item=>`<span class="essay-concept-chip">${esc(item)}</span>`).join('')}</div></div>`:''}
+        ${theoryHints.length?`<details class="essay-blind-hints essay-blind-hints-box"><summary>💡 卡關需要提示？（展開 ${theoryHints.length} 個核心理論與法規）</summary><div class="essay-chip-list">${theoryHints.map(item=>`<span class="essay-concept-chip">${esc(item)}</span>`).join('')}</div></details>`:''}
       </div>`
     : '';
   const stagesHtml=`<div class="essay-stages">${ESSAY_STAGES.map(([key,badge,fallbackTitle])=>{
@@ -993,10 +1299,12 @@ function renderEssaySprintBarHtml(q){
   const voiceBlockHtml=mp3Entry&&speechOk
     ? `<details class="essay-tts-fallback-box"><summary>內建語音朗讀備援設定（離線自動降級）</summary>${voicePickerInner}</details>`
     : voicePickerInner;
+  const isDone=getQuestionAudioStatus(q.id)==='completed';
   const speechControls=hasAnyAudio
     ? `<div class="essay-audio-head">
         <span id="essayAudioModeBadge" class="essay-audio-badge ${mp3Entry?'is-mp3':'is-tts'}">${mp3Entry?'🎧 名師有聲課（MP3）':'🎙 內建語音朗讀'}</span>
         ${mp3Entry&&mp3Entry.title?`<small class="essay-audio-track-title">${esc(mp3Entry.title)}</small>`:''}
+        <button type="button" id="essayMarkListenedBtn" class="essay-listened-toggle ${isDone?'is-done':''}" aria-pressed="${isDone}">${isDone?'✓ 已聽完':'○ 標記已聽完'}</button>
       </div>
       <div class="essay-speech-row">
         <button type="button" class="essay-sprint-btn essay-speech-play ${sp.status==='playing'?'is-active':''}" id="essaySpeechPlay" aria-pressed="${sp.status==='playing'}">${mp3Entry?(sp.status==='playing'?'🎧 播放中':(sp.status==='paused'?'▶ 繼續播放':'🎧 播放名師有聲課')):(sp.status==='playing'?'🔊 朗讀中':(sp.status==='paused'?'▶ 繼續朗讀':'🔊 朗讀本題'))}</button>
@@ -1014,7 +1322,7 @@ function renderEssaySprintBarHtml(q){
       </div>
       ${voiceBlockHtml}`
     : '';
-  const exportControls=`<div class="essay-export-row">
+  const exportControlsInner=`<div class="essay-export-row">
     <div class="essay-export-head"><span>🎧 匯出自然口語講稿（適配 NotebookLM / Gemini 聽讀）</span></div>
     <div class="essay-export-actions">
       <button type="button" class="essay-sprint-btn essay-export-primary" id="copyAndOpenNotebookLm">🚀 複製講稿並開啟 NotebookLM</button>
@@ -1024,6 +1332,9 @@ function renderEssaySprintBarHtml(q){
     </div>
     <p id="essayExportFeedback" class="essay-export-feedback hidden" role="status" aria-live="polite"></p>
   </div>`;
+  const exportControls=mp3Entry
+    ? `<details class="essay-export-box"><summary>📤 匯出講稿至 NotebookLM / Gemini（4 項進階工具）</summary>${exportControlsInner}</details>`
+    : exportControlsInner;
   const navControls=pos.total>1
     ? `<div class="essay-nav-inline">
         <button type="button" class="essay-action-btn" id="essayPrevBtn" ${pos.prevIndex<0?'disabled':''}>‹ 上一題</button>
@@ -1080,15 +1391,16 @@ function renderEssayHtml(q,context){
     state.essayLastQuestionId=q.id;
   }
   const existing=state.essayPractices.find(item=>item.questionId===q.id)||{id:`essay-${q.id}`,questionId:q.id,draft:'',elapsedSeconds:0,selfCheck:{}};
+  const hasDraft=Boolean((existing.draft||'').trim());
   state.essayStartedAt=Date.now();
-  return `${context}${renderEssaySprintBarHtml(q)}<div class="essay-layout"><article class="question-panel" data-speech-segment="prompt"><span class="eyebrow">申論題</span><p class="question-text">${esc(q.prompt)}</p><div class="essay-timer">作答計時：<strong id="essayTimer">${Math.floor(existing.elapsedSeconds/60)}:${String(existing.elapsedSeconds%60).padStart(2,'0')}</strong></div><label class="essay-label" for="essayDraft">我的擬答（自動暫存）</label><textarea id="essayDraft" class="essay-draft" placeholder="在此輸入擬答；內容只儲存在這台裝置。">${esc(existing.draft)}</textarea><div class="self-check"><strong>自評檢核</strong>${['回應題幹每個小問','說明概念或法規依據','提出可執行的實務作法','補充倫理、限制或配套','結論回扣題旨'].map((label,index)=>`<label><input type="checkbox" data-check="${index}" ${existing.selfCheck?.[index]?'checked':''}>${label}</label>`).join('')}</div><button class="primary" id="saveEssay">儲存本次練習</button></article>${renderEssayAnswersHtml(q)}</div>`;
+  return `${context}${renderEssaySprintBarHtml(q)}<div class="essay-layout"><article class="question-panel" data-speech-segment="prompt"><span class="eyebrow">申論題</span><p class="question-text">${esc(q.prompt)}</p><details class="essay-draft-box" ${hasDraft?'open':''}><summary><span>✍️ 展開手寫擬答與自評檢核${hasDraft?'（已有草稿）':'（通勤聽讀預設收合）'}</span><strong id="essayTimer" class="essay-timer-inline">${Math.floor(existing.elapsedSeconds/60)}:${String(existing.elapsedSeconds%60).padStart(2,'0')}</strong></summary><div class="essay-draft-body"><label class="essay-label" for="essayDraft">我的擬答（自動暫存）</label><textarea id="essayDraft" class="essay-draft" placeholder="在此輸入擬答；內容只儲存在這台裝置。">${esc(existing.draft)}</textarea><div class="self-check"><strong>自評檢核</strong>${['回應題幹每個小問','說明概念或法規依據','提出可執行的實務作法','補充倫理、限制或配套','結論回扣題旨'].map((label,index)=>`<label><input type="checkbox" data-check="${index}" ${existing.selfCheck?.[index]?'checked':''}>${label}</label>`).join('')}</div><button class="primary" id="saveEssay">儲存本次練習</button></div></details></article>${renderEssayAnswersHtml(q)}</div>`;
 }
 function saveEssayPractice(q,completed=false){
   const draft=$('#essayDraft')?.value||'', current=state.essayPractices.find(item=>item.questionId===q.id), selfCheck={};document.querySelectorAll('[data-check]').forEach(item=>selfCheck[item.dataset.check]=item.checked);
   const record={id:current?.id||`essay-${q.id}`,questionId:q.id,subject:q.subject,examType:examOf(q),draft,elapsedSeconds:(current?.elapsedSeconds||0)+Math.max(0,Math.floor((Date.now()-state.essayStartedAt)/1000)),selfCheck,updatedAt:new Date().toISOString(),completed};
   const index=state.essayPractices.findIndex(item=>item.questionId===q.id);if(index>=0)state.essayPractices[index]=record;else state.essayPractices.push(record);save();return record;
 }
-function questionTools(q){const tags=state.tags[q.id]||[],source=q.source;return `<section class="question-tools card"><h3>學習筆記與標籤</h3><textarea id="questionNote" class="essay-draft" placeholder="記下易錯觀念、法規年份或複習提醒">${esc(state.notes[q.id]||'')}</textarea><div class="tag-list">${tags.map(tag=>`<button class="tag" data-remove-tag="${esc(tag)}">${esc(tag)} ×</button>`).join('')}</div><div class="tag-input"><input id="tagInput" placeholder="新增自訂標籤"><button id="addTag" class="row">加入</button></div>${source?`<details class="source-details"><summary>官方試題／答案來源</summary><p><a href="${esc(source.sourceUrl)}" target="_blank" rel="noopener">官方試題</a>　<a href="${esc(source.answerSourceUrl)}" target="_blank" rel="noopener">官方答案</a></p><p>答案版本：${esc(source.answerVersion)}；核對日期：${esc(source.verifiedAt)}</p>${source.correctionSourceUrl?`<p><a href="${esc(source.correctionSourceUrl)}" target="_blank" rel="noopener">官方更正答案</a></p>`:''}</details>`:''}${q.acceptedAnswers?`<div class="errata-note">勘誤註記：依官方更正，本題作答 ${esc(q.acceptedAnswers.join(' 或 '))} 均給分。</div>`:''}${state.errataNotes[q.id]?`<div class="errata-note">我的勘誤註記：${esc(state.errataNotes[q.id])}</div>`:''}</section>`}
+function questionTools(q){const tags=state.tags[q.id]||[],source=q.source;return `<section class="question-tools card"><h3>學習筆記與標籤</h3><textarea id="questionNote" class="essay-draft" aria-label="學習筆記" placeholder="記下易錯觀念、法規年份或複習提醒">${esc(state.notes[q.id]||'')}</textarea><div class="tag-list">${tags.map(tag=>`<button class="tag" data-remove-tag="${esc(tag)}">${esc(tag)} ×</button>`).join('')}</div><div class="tag-input"><input id="tagInput" aria-label="新增自訂標籤" placeholder="新增自訂標籤"><button id="addTag" class="row">加入</button></div>${source?`<details class="source-details"><summary>官方試題／答案來源</summary><p><a href="${esc(source.sourceUrl)}" target="_blank" rel="noopener">官方試題</a>　<a href="${esc(source.answerSourceUrl)}" target="_blank" rel="noopener">官方答案</a></p><p>答案版本：${esc(source.answerVersion)}；核對日期：${esc(source.verifiedAt)}</p>${source.correctionSourceUrl?`<p><a href="${esc(source.correctionSourceUrl)}" target="_blank" rel="noopener">官方更正答案</a></p>`:''}</details>`:''}${q.acceptedAnswers?`<div class="errata-note">勘誤註記：依官方更正，本題作答 ${esc(q.acceptedAnswers.join(' 或 '))} 均給分。</div>`:''}${state.errataNotes[q.id]?`<div class="errata-note">我的勘誤註記：${esc(state.errataNotes[q.id])}</div>`:''}</section>`}
 function bindQuestionTools(q){let timer;$('#questionNote').oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>{state.notes[q.id]=$('#questionNote').value;save()},400)};$('#addTag').onclick=()=>{const tag=$('#tagInput').value.trim();if(tag){state.tags[q.id]=[...new Set([...(state.tags[q.id]||[]),tag])];state.customTags=[...new Set([...state.customTags,tag])];save();renderQuestion()}};document.querySelectorAll('[data-remove-tag]').forEach(button=>button.onclick=()=>{state.tags[q.id]=(state.tags[q.id]||[]).filter(tag=>tag!==button.dataset.removeTag);save();renderQuestion()})}
 function saveResume(){state.resume={examType:state.examType,listTitle:state.listTitle||'練習題單',questionIds:state.currentList.map(q=>q.id),currentIndex:state.currentIndex,updatedAt:new Date().toISOString()};save()}
 function recordPracticeAttempt(q,answer,correct){
@@ -1097,25 +1409,62 @@ function recordPracticeAttempt(q,answer,correct){
   const index=state.reviews.findIndex(item=>item.questionId===q.id);
   if(!correct||index>=0){const scheduled=studyEngine.scheduleReview(index>=0?state.reviews[index]:null,q,correct);if(index>=0)state.reviews[index]=scheduled;else state.reviews.push(scheduled)}
 }
+function renderMcExplanationHtml(q,passed){
+  const parsed=window.essayStudyTools?.parseMcExplanation?window.essayStudyTools.parseMcExplanation(q.explanation):null;
+  if(!parsed){
+    return `<div class="answer-box"><h3>💡 完整詳解</h3><div style="white-space:pre-wrap;line-height:1.75">${esc(q.explanation)}</div><p class="muted">詳解為學習輔助；選擇題答案以考選部公告及更正答案為準。法規題請以該考試年度有效法規為準。</p></div>`;
+  }
+  return `<div class="answer-box mc-exp-structured">
+    <h3>💡 核心詳解</h3>
+    ${parsed.core?`<div class="mc-exp-section"><h4>核心判斷</h4><p>${esc(parsed.core)}</p></div>`:''}
+    ${parsed.reason?`<div class="mc-exp-section"><h4>正確答案與理由</h4><p>${esc(parsed.reason)}</p></div>`:''}
+    ${parsed.takeaway?`<div class="mc-exp-takeaway"><strong>✦ 考點一句記</strong><p>${esc(parsed.takeaway)}</p></div>`:''}
+    ${parsed.optionsBreakdown?`<details class="mc-exp-breakdown" ${passed?'':'open'}><summary>${passed?'展開四選項逐項解析':'收合四選項逐項解析'}</summary><div class="mc-exp-options">${esc(parsed.optionsBreakdown)}</div></details>`:''}
+    <p class="muted">詳解為學習輔助；選擇題答案以考選部公告及更正答案為準。法規題請以該考試年度有效法規為準。</p>
+  </div>`;
+}
 function renderQuestion(){
   if(state.essayInterval){clearInterval(state.essayInterval);state.essayInterval=null}
   const q=state.currentList[state.currentIndex], letters=['A','B','C','D'];
-  if(state.essaySpeech.status!=='idle'&&state.essaySpeech.questionId!==q.id)stopEssaySpeech();
+  if(state.essaySpeech.status!=='idle'&&state.essaySpeech.questionId!==q.id){
+    stopEssaySpeech();
+  }else if(state.essaySpeech.status==='idle'&&state.essaySpeech.questionId&&state.essaySpeech.questionId!==q.id){
+    state.essaySpeech.questionId=null;
+    state.essaySpeech.mp3Failed=false;
+    state.essaySpeech.statusNote='';
+    state.essaySpeech.audioErrors=[];
+  }
   title.textContent=q.type==='essay'?'申論題':`第 ${state.currentIndex+1}／${state.currentList.length} 題`;
-  const accepted=q.acceptedAnswers||[q.answer],passed=accepted.includes(state.selected);const opts=q.options.map((o,i)=>{const l=letters[i];let cls=state.selected===l?'selected ':'';if(state.submitted&&accepted.includes(l))cls+='correct';else if(state.submitted&&l===state.selected)cls+='incorrect';return `<button class="row option ${cls}" data-letter="${l}" ${state.submitted?'disabled':''}><span class="letter">${l}</span><span>${esc(o)}</span></button>`}).join('');
-  const result=state.submitted?`<div class="result ${passed?'good':'bad'}">${passed?'✓ 答對了':'✕ 正確答案：'+esc(accepted.join(' 或 '))}</div>${q.explanation?`<div class="answer-box"><h3>💡 完整詳解</h3><div style="white-space:pre-wrap;line-height:1.75">${esc(q.explanation)}</div><p class="muted">詳解為學習輔助；選擇題答案以考選部公告及更正答案為準。法規題請以該考試年度有效法規為準。</p></div>`:''}`:'';
+  const accepted=q.acceptedAnswers||[q.answer],passed=accepted.includes(state.selected);
+  const hasPrev=state.currentIndex>0, hasNext=state.currentIndex+1<state.currentList.length;
+  const isFav=state.favorites.has(q.id);
+  const opts=q.options.map((o,i)=>{const l=letters[i];let cls=state.selected===l?'selected ':'';if(state.submitted&&accepted.includes(l))cls+='correct';else if(state.submitted&&l===state.selected)cls+='incorrect';return `<button class="row option ${cls}" data-letter="${l}" ${state.submitted?'disabled':''}><span class="letter">${l}</span><span>${esc(o)}</span></button>`}).join('');
+  const bottomActions=state.submitted
+    ? `<div class="mc-bottom-actions">
+        ${hasPrev?'<button type="button" class="essay-action-btn" id="mcPrevBottom">‹ 上一題</button>':''}
+        <button type="button" class="essay-action-btn ${isFav?'is-fav':''}" id="mcStarBottom" aria-pressed="${isFav}">${isFav?'★ 已收藏':'☆ 收藏本題'}</button>
+        <button type="button" class="primary" id="mcNextBottom">${hasNext?'下一題 →':'完成練習'}</button>
+      </div>`
+    : '';
+  const result=state.submitted?`<div class="result ${passed?'good':'bad'}">${passed?'✓ 答對了':'✕ 正確答案：'+esc(accepted.join(' 或 '))}</div>${q.explanation?renderMcExplanationHtml(q,passed):''}${bottomActions}`:'';
   const progress=Math.round((state.currentIndex+1)/state.currentList.length*100);
   const questionExam=examConfigs[examOf(q)];
   const conceptContext=q.conceptLink?`<aside class="concept-question-context"><span class="eyebrow">概念延伸題</span><h3>連結：${esc(q.conceptLink.theory)}</h3><p>本題命中「${esc(q.conceptLink.terms.join('、'))}」。${esc(q.conceptLink.explanation)}</p><small>此題未直接提及 ${esc(q.conceptLink.scholar)}；此連結僅供理論統整與複習，不改變官方題意或答案。</small></aside>`:'';
-  const context=`${conceptContext}<div class="question-context"><span class="track-chip ${questionExam.accent}">${questionExam.label}</span><span>${q.year} 第 ${q.session} 次</span><span>${esc(q.subject)}</span><button class="star" id="star" aria-label="收藏">${state.favorites.has(q.id)?'★':'☆'}</button></div>`;
+  const context=`${conceptContext}<div class="question-context"><span class="track-chip ${questionExam.accent}">${questionExam.label}</span><span>${q.year} 第 ${q.session} 次</span><span>${esc(q.subject)}</span><button class="star" id="star" aria-label="收藏本題" aria-pressed="${isFav}">${isFav?'★':'☆'}</button></div>`;
   const progressCard=`<aside class="progress-card"><div class="progress-heading"><span>練習進度</span><strong>${state.currentIndex+1} / ${state.currentList.length}</strong></div><div class="progress-track"><i style="width:${progress}%"></i></div><p>${state.submitted?'已完成本題解析，可前往下一題。':'選擇答案後送出，即可查看完整詳解。'}</p></aside>`;
-  app.innerHTML=(q.type==='essay'?renderEssayHtml(q,context):`${context}<div class="question-layout"><section class="question-panel"><div class="question-kicker"><span>單選題</span><strong>題單位置 ${state.currentIndex+1} / ${state.currentList.length}・官方第 ${q.number} 題</strong></div><p class="question-text">${esc(q.prompt)}</p><div class="options">${opts}</div><button id="submit" class="primary" ${!state.selected&&!state.submitted?'disabled':''}>${state.submitted?(state.currentIndex+1<state.currentList.length?'下一題 →':'完成練習'):'確認答案'}</button></section><aside class="answer-column">${result||progressCard}</aside></div>`)+questionTools(q);
-  $('#star').onclick=()=>{state.favorites.has(q.id)?state.favorites.delete(q.id):state.favorites.add(q.id);save();renderQuestion()};
+  const promptHtml=q.type==='multipleChoice'&&window.essayStudyTools?.highlightNegativePromptHtml
+    ? window.essayStudyTools.highlightNegativePromptHtml(esc(q.prompt))
+    : esc(q.prompt);
+  app.innerHTML=(q.type==='essay'?renderEssayHtml(q,context):`${context}<div class="question-layout"><section class="question-panel"><div class="question-kicker"><span>單選題</span><strong>題單位置 ${state.currentIndex+1} / ${state.currentList.length}・官方第 ${q.number} 題</strong></div><p class="question-text">${promptHtml}</p><div class="options">${opts}</div><div class="mc-panel-actions">${hasPrev?'<button type="button" class="essay-action-btn" id="mcPrevTop">‹ 上一題</button>':''}<button id="submit" class="primary" ${!state.selected&&!state.submitted?'disabled':''}>${state.submitted?(hasNext?'下一題 →':'完成練習'):'確認答案'}</button></div></section><aside class="answer-column">${result||progressCard}</aside></div>`)+questionTools(q);
+  const toggleFav=()=>{state.favorites.has(q.id)?state.favorites.delete(q.id):state.favorites.add(q.id);save();renderQuestion()};
+  $('#star').onclick=toggleFav;
+  if($('#mcStarBottom'))$('#mcStarBottom').onclick=toggleFav;
   if(q.type==='essay'){
     let draftTimer;$('#essayDraft').oninput=()=>{clearTimeout(draftTimer);draftTimer=setTimeout(()=>saveEssayPractice(q),500)};
     $('#saveEssay').onclick=()=>{saveEssayPractice(q,true);$('#saveEssay').textContent='已儲存';};
     bindEssayModelEvents(q);
     syncEssaySpeechUI(false);
+    if($('#essayMarkListenedBtn'))$('#essayMarkListenedBtn').onclick=()=>toggleEssayListenedManual(q);
     if($('#essaySpeechPlay'))$('#essaySpeechPlay').onclick=()=>{
       if(state.essaySpeech.status==='playing'&&state.essaySpeech.questionId===q.id)pauseEssaySpeech();
       else if(state.essaySpeech.status==='paused'&&state.essaySpeech.questionId===q.id)resumeEssaySpeech(q);
@@ -1151,7 +1500,9 @@ function renderQuestion(){
         const targetSec=(Number(seekEl.value)/1000)*sp.duration;
         try{lectureAudioEl.currentTime=targetSec}catch(_){}
         sp.currentTime=targetSec;
+        flushEssayAudioProgress(false);
         syncEssayAudioProgressUI();
+        syncEssayMiniPlayerUI();
         updateMediaSessionPositionState();
       };
     }
@@ -1175,8 +1526,22 @@ function renderQuestion(){
       }
     };
     const pos=window.essayStudyTools?window.essayStudyTools.essayPositionInfo(state.currentList,state.currentIndex):{prevIndex:-1,nextIndex:-1};
-    if($('#essayPrevBtn'))$('#essayPrevBtn').onclick=()=>{if(pos.prevIndex>=0){stopEssaySpeech();state.currentIndex=pos.prevIndex;saveResume();renderQuestion();scrollTo(0,0)}};
-    if($('#essayNextBtn'))$('#essayNextBtn').onclick=()=>{if(pos.nextIndex>=0){stopEssaySpeech();state.currentIndex=pos.nextIndex;saveResume();renderQuestion();scrollTo(0,0)}};
+    const switchEssayTo=targetIdx=>{
+      if(targetIdx<0)return;
+      if(state.essaySpeech.status==='playing'&&state.essaySpeech.questionId===q.id){
+        navigateEssayForSpeech(targetIdx);
+        scrollTo(0,0);
+        return;
+      }
+      flushEssayAudioProgress(false);
+      stopEssaySpeech();
+      state.currentIndex=targetIdx;
+      saveResume();
+      renderQuestion();
+      scrollTo(0,0);
+    };
+    if($('#essayPrevBtn'))$('#essayPrevBtn').onclick=()=>switchEssayTo(pos.prevIndex);
+    if($('#essayNextBtn'))$('#essayNextBtn').onclick=()=>switchEssayTo(pos.nextIndex);
     const showExportFeedback=msg=>{
       const fb=$('#essayExportFeedback');
       if(!fb)return;
@@ -1266,7 +1631,28 @@ function renderQuestion(){
   }
   bindQuestionTools(q);
   document.querySelectorAll('.option').forEach(b=>b.onclick=()=>{if(!state.submitted){state.selected=b.dataset.letter;renderQuestion()}});
-  if($('#submit'))$('#submit').onclick=()=>{if(state.submitted){if(++state.currentIndex<state.currentList.length){state.selected=null;state.submitted=false;saveResume();render()}else{state.resume=null;save();back.click()}}else{state.submitted=true;state.answered++;if(passed){state.correct++}else state.wrong.add(q.id);recordPracticeAttempt(q,state.selected,passed);saveResume();save();renderQuestion()}};
+  const goMcPrev=()=>{
+    if(state.currentIndex>0){
+      state.currentIndex--;
+      state.selected=null;
+      state.submitted=false;
+      saveResume();
+      render();
+    }
+  };
+  const goMcNextOrSubmit=()=>{
+    if(state.submitted){
+      if(++state.currentIndex<state.currentList.length){state.selected=null;state.submitted=false;saveResume();render()}
+      else{state.resume=null;save();back.click()}
+    }else{
+      state.submitted=true;state.answered++;if(passed){state.correct++}else state.wrong.add(q.id);recordPracticeAttempt(q,state.selected,passed);saveResume();save();renderQuestion();
+    }
+  };
+  if($('#mcPrevTop'))$('#mcPrevTop').onclick=goMcPrev;
+  if($('#mcPrevBottom'))$('#mcPrevBottom').onclick=goMcPrev;
+  if($('#submit'))$('#submit').onclick=goMcNextOrSubmit;
+  if($('#mcNextBottom'))$('#mcNextBottom').onclick=goMcNextOrSubmit;
+  syncEssayMiniPlayerUI();
 }
 function renderDataManagement(){
   title.textContent='備份與還原';
@@ -1316,21 +1702,65 @@ function renderStats(){
   app.innerHTML=`<div class="exam-context-badge">目前顯示：${config.label}</div><div class="stat-grid"><div class="card stat"><strong>${state.answered}</strong>累計作答</div><div class="card stat"><strong>${state.correct}</strong>答對題數</div><div class="card stat"><strong>${accuracy}%</strong>正確率</div><div class="card stat"><strong>${studyEngine.dueReviews(state.reviews,new Date(),state.examType).length}</strong>待複習錯題</div></div><div class="section-title">${isPublic?'科目表現':'五科學習表現'}</div><section>${config.subjects.map(subject=>{const item=bySubject.get(subject)||{answered:0,correct:0,accuracy:0};return `<div class="card"><strong>${esc(subject)}</strong><p class="muted">${item.answered} 題・答對 ${item.correct} 題・正確率 ${item.accuracy}%</p></div>`}).join('')}</section><div class="section-title">每週趨勢</div><div class="card">${weekly.map(item=>`${item.week.slice(5)}：${item.answered} 題${item.accuracy===null?'':'・'+item.accuracy+'%'}`).join('　')}</div><div class="section-title">近 7 天學習</div><div class="card">${last7.map(item=>`${item.date.slice(5)}：${item.answered} 題${item.accuracy===null?'':'・'+item.accuracy+'%'}`).join('　')}</div><div class="section-title">資料說明</div><div class="card">${isPublic?`收錄 ${config.period} 年公職社工師兩科考選部正式試題，共 ${questions.length} 題申論題。`:`收錄 2021–2026 年社工師五科考選部試題，共 ${questions.length.toLocaleString()} 題。`}<p class="muted">舊版只有累計資料，僅列為總摘要；各科與趨勢只從本次更新後的新作答紀錄開始計算。</p></div>`;
 }
 back.onclick=()=>{stopEssaySpeech();const last=state.stack.pop();state.view=last?.view||'library';state.selected=null;state.submitted=false;render()};
-window.addEventListener('pagehide',()=>stopEssaySpeech());
-window.addEventListener('beforeunload',()=>stopEssaySpeech());
+window.addEventListener('pagehide',event=>{
+  flushEssayAudioProgress(false);
+  // Preserve iOS Safari lock-screen/background MP3 playback when page is persisted in bfcache/background.
+  if(!event?.persisted||state.essaySpeech.mode==='tts')stopEssaySpeech();
+});
+window.addEventListener('beforeunload',()=>{flushEssayAudioProgress(false);stopEssaySpeech()});
 tabs.onclick=e=>{const b=e.target.closest('[data-tab]');if(b)root(b.dataset.tab)};
-window.addEventListener('online',()=>$('#offline').classList.add('hidden'));window.addEventListener('offline',()=>$('#offline').classList.remove('hidden'));
+if($('#essayMiniPlayer')){
+  $('#essayMiniPlayer').onclick=e=>{
+    const btn=e.target.closest('[data-mini-action]');
+    if(!btn||btn.disabled)return;
+    const action=btn.dataset.miniAction;
+    const cur=state.currentList[state.currentIndex];
+    if(!cur||cur.type!=='essay')return;
+    if(action==='top'){window.scrollTo({top:0,behavior:'smooth'});return}
+    if(action==='back15'){seekLectureAudioBy(-15);return}
+    if(action==='fwd15'){seekLectureAudioBy(15);return}
+    if(action==='toggle'){
+      if(state.essaySpeech.status==='playing'&&state.essaySpeech.questionId===cur.id)pauseEssaySpeech();
+      else if(state.essaySpeech.status==='paused'&&state.essaySpeech.questionId===cur.id)resumeEssaySpeech(cur);
+      else startEssaySpeech(cur);
+      return;
+    }
+    if(action==='rate'){
+      const nextRate=window.essayStudyTools?.nextSpeechRate?window.essayStudyTools.nextSpeechRate(state.essaySpeech.rate):(SPEECH_RATES[(SPEECH_RATES.indexOf(state.essaySpeech.rate)+1)%SPEECH_RATES.length]||1);
+      setEssaySpeechRate(nextRate,cur);
+      return;
+    }
+    if(action==='next'){
+      const pos=window.essayStudyTools?window.essayStudyTools.essayPositionInfo(state.currentList,state.currentIndex):{nextIndex:-1};
+      if(pos.nextIndex>=0){
+        if(state.essaySpeech.status==='playing'&&state.essaySpeech.questionId===cur.id)navigateEssayForSpeech(pos.nextIndex);
+        else{flushEssayAudioProgress(false);stopEssaySpeech();state.currentIndex=pos.nextIndex;saveResume();renderQuestion();scrollTo(0,0)}
+      }
+    }
+  };
+}
+if($('#closeSafariInstall')){
+  $('#closeSafariInstall').onclick=()=>{
+    dismissSafariInstall();
+    $('#safariInstall').classList.add('hidden');
+  };
+}
+window.addEventListener('online',()=>{
+  $('#offline').classList.add('hidden');
+  if(!Object.keys(state.essayAudioManifest?.items||{}).length)loadEssayAudioManifest();
+});
+window.addEventListener('offline',()=>$('#offline').classList.remove('hidden'));
 let installPrompt;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('#install').classList.remove('hidden')});
 $('#install').onclick=async()=>{if(installPrompt){installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;$('#install').classList.add('hidden')}};
 if('serviceWorker'in navigator){
   let reloading=false;
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!reloading){reloading=true;location.reload()}});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!reloading){reloading=true;flushEssayAudioProgress(false);location.reload()}});
   navigator.serviceWorker.register('./service-worker.js').then(registration=>{
     const offerUpdate=()=>{if(registration.waiting){$('#update').classList.remove('hidden');$('#update').onclick=()=>registration.waiting.postMessage({type:'SKIP_WAITING'})}};
     offerUpdate();registration.addEventListener('updatefound',()=>registration.installing?.addEventListener('statechange',()=>{if(registration.installing?.state==='installed'&&navigator.serviceWorker.controller)offerUpdate()}));
   });
 }
-if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone){setTimeout(()=>$('#safariInstall').classList.remove('hidden'),1200)}
+if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!isSafariInstallDismissed()){setTimeout(()=>{safariInstallEligible=true;syncSafariInstallBanner()},1200)}
 async function loadQuestions(attempt=1){
   try {
     const response=await fetch('./questions.json',{cache:'no-cache'});
@@ -1346,7 +1776,7 @@ async function loadQuestions(attempt=1){
 }
 async function loadEssayAudioManifest(){
   try{
-    const response=await fetch('./essay-audio-manifest.json?v=35',{cache:'no-store'});
+    const response=await fetch('./essay-audio-manifest.json?v=36',{cache:'no-store'});
     if(!response.ok)return;
     const data=await response.json();
     if(data&&typeof data==='object'&&data.items&&typeof data.items==='object'){
