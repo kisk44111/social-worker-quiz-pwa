@@ -1,11 +1,11 @@
 importScripts('./sw-cache-policy.js');
 
-const CACHE = `${SWCachePolicy.CACHE_PREFIX}assets-v36`;
-const DATA_CACHE = `${SWCachePolicy.CACHE_PREFIX}data-v36`;
+const CACHE = `${SWCachePolicy.CACHE_PREFIX}assets-v37`;
+const DATA_CACHE = `${SWCachePolicy.CACHE_PREFIX}data-v37`;
 const ASSETS = [
   './', './index.html', './styles.css?build=9', './theme.css?build=9',
   './desktop.css?build=9', './readability.css?build=36', './knowledge-base.css?build=1', './exam-cram-guides.css?build=1', './historical-theory-dossiers.css?build=1', './knowledge-readability-fix.css?build=2', './data-store.js?build=27', './study-engine.js?build=16',
-  './knowledge-base.js?build=1', './exam-cram-guides.js?build=1', './historical-theory-dossiers.js?build=1', './historical-related-concepts.js?build=1', './historical-theory-content.js?build=1', './historical-theory-primers.js?build=1', './theory-completion.js?build=1', './theory-gap-additions.js?build=1', './theory-third-round.js?build=1', './essay-study-tools.js?build=36', './app.js?build=36', './essay-audio-manifest.json', './manifest.webmanifest', './icon-192.png', './icon-512.png'
+  './knowledge-base.js?build=1', './exam-cram-guides.js?build=1', './historical-theory-dossiers.js?build=1', './historical-related-concepts.js?build=1', './historical-theory-content.js?build=1', './historical-theory-primers.js?build=1', './theory-completion.js?build=1', './theory-gap-additions.js?build=1', './theory-third-round.js?build=1', './essay-study-tools.js?build=36', './app.js?build=37', './essay-audio-manifest.json', './manifest.webmanifest', './icon-192.png', './icon-512.png'
 ];
 
 function cacheResponse(cacheName, request, response) {
@@ -42,7 +42,7 @@ self.addEventListener('fetch', event => {
     return;
   }
   if (reqUrl.pathname.endsWith('/questions.json') || reqUrl.pathname.endsWith('/essay-audio-manifest.json')) {
-    const cacheKey = reqUrl.pathname.endsWith('/essay-audio-manifest.json') ? './essay-audio-manifest.json' : event.request;
+    const cacheKey = reqUrl.pathname.endsWith('/essay-audio-manifest.json') ? './essay-audio-manifest.json' : './questions.json';
     event.respondWith(fetch(event.request, { cache: 'no-store' }).then(response => {
       if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error('Invalid JSON data');
       return cacheResponse(DATA_CACHE, cacheKey, response);
