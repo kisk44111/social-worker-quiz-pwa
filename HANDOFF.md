@@ -11,7 +11,7 @@
 
 ### Git 快照
 
-- 遠端與本地正式分支：`main` 已與 `origin/main` 完全同步，涵蓋全題庫 **2,400 / 2,400 題（100%）選擇題 5 段結構化專業詳解**、**160 / 160 題（100%）申論結構化擬答與台灣名師有聲課 MP3**、全庫 2,560 題 PDF 斷行清洗，以及依據 Google Stitch Skills（`design-md` / `enhance-prompt` / `taste-design`）建立之 **Warm Editorial Study UI** 設計系統（`DESIGN.md` ＋ `design-system.css`）與 PWA `v39`。
+- 遠端與本地正式分支：`main` 已與 `origin/main` 完全同步，涵蓋全題庫 **2,400 / 2,400 題（100%）選擇題 5 段結構化專業詳解**、**160 / 160 題（100%）申論結構化擬答與台灣名師有聲課 MP3**、全庫 2,560 題 PDF 斷行清洗，以及運用 Stitch MCP 與 Design Skills 徹底重構之 **Readwise Reader × Linear × Apple Podcasts 精品級 Editorial Study UI**（`DESIGN.md` ＋ `design-system.css?build=40`）與 PWA `v40`。
 - GitHub Pages 使用 **legacy Pages**，來源是 `main` 分支根目錄 `/`，不是 Actions artifact，也不是 `gh-pages` 分支。
 - 近期核心里程碑（皆已合併並部署至 `origin/main`）：
   - `fa42f18`：`data-store.js` 補齊進階欄位驗證與確定性無損備份合併，新增 4 組測試並升級 PWA 至 `v27`。
@@ -28,7 +28,8 @@
   - `876a747`（`v36`）：四代理視角全面深度優化——新增申論音訊斷點續播與語速持久化、申論清單收聽篩選與連播未聽、單手浮動底部 Mini Player、申論首屏瘦身、iOS Safari `pagehide` 與 `defaultPlaybackRate` 修復、選擇題反面題幹強調、詳解分層摺疊、底部操作列、可關閉暗色 `#safariInstall`、44px 行動觸控、WCAG AA 對比度與 A11y 補強。
   - `6e0b994`（`v37`）：透過 5 科專業考科代理＋1 位 QA 守門員代理交叉查證全國法規資料庫，補齊 `2026 第 2 次`（115 年第 2 次專技社工師）5 科共 200 題選擇題 5 段結構化專業詳解（全庫佔位文字歸零、2,400 / 2,400 題全面支援分層詳解卡片）。
   - `2c8d066`（`v38`）：新增 `tools/normalize_line_breaks.py` 智慧語意斷行清洗工具，修復全庫 1,041 題共 2,006 處考選部 PDF 轉檔異常句中硬斷行，並於 `tests/test_questions_validation.py` 加入自動化守門測試。
-  - **`v39`（本次更新）**：運用 Stitch Design Skills（`design-md`、`enhance-prompt`、`taste-design`）建立專案根目錄 `DESIGN.md` 與語意樣式層 `design-system.css?build=39`，全面落地「Warm Editorial Study UI」亮／暗雙模式色票（護眼暖紙白 `#F5F1E8` × 沉穩學術靛藍 `#34427A` × 鼠尾草綠 `#276356`；深炭灰 `#14161A` × 夜岩卡片 `#1C1F25` × 柔白 `#EEECE6`）、頂部 3px 學習進度條 `#studyTopProgress`、觸感強化選擇題選項與分層詳解卡片、以及 Apple Podcasts / Spotify 風格申論名師有聲課播放面板與 iOS Switch 自動連播開關；同步升級 PWA 快取至 `v39` 並通過亮／暗雙模式＋iPhone／桌面雙視口無頭瀏覽器截圖與功能 E2E 驗收。
+  - `6cba632`（`v39`）：建立首版 `DESIGN.md`、`design-system.css` 與頂部學習進度條 `#studyTopProgress`。
+  - **`v40`（本次大重構）**：結合 Stitch MCP 生成設計參考（`projects/10896917423650802066`）與多代理架構審查，徹底告別表單堆疊感——首頁壓縮為極簡分段切換＋單行緊湊倒數條＋雜誌焦點行動卡＋橫向可滑動考科膠囊與 2 行緊湊搜尋篩選列；引入 `Noto Serif TC` × `Noto Sans TC` 雜誌排版階層、亮色去生硬邊框環境光表面層次（`#F8F6F1`）與暗色 Linear 午夜藍黑微光層面（`#0F1117`）；申論頁頂部壓縮至 `44px` 極簡工具列，讓申論題幹與「起・承・轉・合」垂直時間軸閱讀卡片直佔首屏 75%+，並將全部名師有聲課 MP3 控制統一收斂至底部 Apple Podcasts 級毛玻璃懸浮控制島（含 4 柱動態聲波、進度條、圓形主播放鍵、`-15s/+15s` SVG、語速膠囊與翡翠連播狀態燈，支援一鍵收合）；詳解與擬答內文新增 `highlightLegalAndTheoryTermsHtml()` 自動將《法規》、條號與社工理論渲染為精緻高亮膠囊；同步升級 PWA 快取至 `v40`。
 - 每次新開發前請先確認 `git fetch origin`、`git status --short --branch` 乾淨且對齊 `origin/main`。
 
 ### 不可破壞的資料原則

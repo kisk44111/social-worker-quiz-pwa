@@ -736,6 +736,24 @@
     );
   }
 
+  const LEGAL_AND_THEORY_RE = new RegExp(
+    [
+      '(《[^》<>]{2,28}》(?:\\s*第\\s*\\d+(?:\\s*之\\s*\\d+)?\\s*條(?:\\s*之\\s*\\d+)?(?:\\s*第\\s*\\d+\\s*項)?(?:\\s*第\\s*\\d+\\s*款)?)?|第\\s*\\d+(?:\\s*之\\s*\\d+)?\\s*條(?:\\s*之\\s*\\d+)?(?:\\s*第\\s*\\d+\\s*項)?(?:\\s*第\\s*\\d+\\s*款)?)',
+      '(優勢觀點|生態系統理論|系統理論|任務中心取向|任務中心模式|任務中心|充權理論|賦權理論|增強權能|危機介入(?:模式|理論)?|依附理論|社會學習理論|認知行為(?:治療|理論|學派)?|心理社會(?:派|學派|取向|理論)|問題解決(?:派|學派|模式)|機能(?:派|學派)|結構功能論|衝突理論|符號互動論|社會交換理論|女性主義|焦點解決(?:短期治療)?|動機式晤談|敘事治療|復原力|個案管理|社會支持網絡|去機構化|常態化原則|創傷知情)'
+    ].join('|'),
+    'g'
+  );
+
+  function highlightLegalAndTheoryTermsHtml(escapedText) {
+    const text = String(escapedText || '');
+    if (!text) return '';
+    return text.replace(LEGAL_AND_THEORY_RE, (match, lawPart, theoryPart) => {
+      if (lawPart) return `<span class="law-chip">${lawPart}</span>`;
+      if (theoryPart) return `<span class="law-chip is-theory">${theoryPart}</span>`;
+      return match;
+    });
+  }
+
   return {
     ESSAY_STAGES,
     SPEECH_RATES,
@@ -776,6 +794,7 @@
     getEssayAudioStatus,
     summarizeEssayAudioProgress,
     parseMcExplanation,
-    highlightNegativePromptHtml
+    highlightNegativePromptHtml,
+    highlightLegalAndTheoryTermsHtml
   };
 }));

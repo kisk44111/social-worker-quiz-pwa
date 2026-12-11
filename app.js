@@ -121,6 +121,12 @@ function renderKnowledge(){
   const show=()=>{const keyword=search.value.trim().toLowerCase();const cards=kb.cards.filter(card=>{const text=[card.title,card.summary,card.domain,...card.points,...card.exam].join(' ').toLowerCase();return (selectedSubject==='全部科目'||card.subject===selectedSubject)&&(!keyword||text.includes(keyword))});results.innerHTML=cards.length?cards.map(card=>`<article class="knowledge-card"><div class="knowledge-card-meta"><span>${esc(card.subject)}</span><small>${esc(card.domain)}</small></div><h3>${esc(card.title)}</h3><p>${esc(card.summary)}</p><details><summary>重點與應試提示</summary><h4>核心重點</h4><ul>${card.points.map(point=>`<li>${esc(point)}</li>`).join('')}</ul><h4>應試提示</h4><ul>${card.exam.map(point=>`<li>${esc(point)}</li>`).join('')}</ul><p class="knowledge-source">整理來源：${card.sourceIds.map(id=>esc(kb.sources.find(source=>source.id===id)?.title||id)).join('、')}</p></details></article>`).join(''):'<div class="empty">找不到符合的知識卡，請調整關鍵字或科目。</div>'};
   search.oninput=show;document.querySelectorAll('[data-kb-subject]').forEach(button=>button.onclick=()=>{selectedSubject=button.dataset.kbSubject;document.querySelectorAll('[data-kb-subject]').forEach(item=>item.classList.toggle('active',item===button));show()});document.querySelectorAll('[data-guide-subject]').forEach(button=>button.onclick=()=>{activeGuide=button.dataset.guideSubject;document.querySelectorAll('[data-guide-subject]').forEach(item=>item.classList.toggle('active',item===button));renderGuide()});document.querySelectorAll('[data-dossier-subject]').forEach(button=>button.onclick=()=>{activeDossierSubject=button.dataset.dossierSubject;document.querySelectorAll('[data-dossier-subject]').forEach(item=>item.classList.toggle('active',item===button));renderDossiers()});renderGuide();renderDossiers();show();
 }
+function formatStudyRichHtml(text){
+  const escaped=esc(text||'');
+  return window.essayStudyTools?.highlightLegalAndTheoryTermsHtml
+    ? window.essayStudyTools.highlightLegalAndTheoryTermsHtml(escaped)
+    : escaped;
+}
 function renderLibrary(){
   const config=activeConfig(),questions=examQuestions(),subjects=config.subjects,isPublic=state.examType==='publicSocialWorker';
   const today=new Date(),days=Math.max(0,Math.ceil((Date.UTC(2027,1,20)-Date.UTC(today.getFullYear(),today.getMonth(),today.getDate()))/86400000)),due=studyEngine.dueReviews(state.reviews,today,state.examType),weak=studyEngine.subjectStats(state.attempts,state.examType)[0],resume=state.resume&&state.resume.examType===state.examType?state.resume:null;
@@ -132,18 +138,31 @@ function renderLibrary(){
     : {total:examEssays.length,completed:0,inProgress:0,unheard:examEssays.length};
   const audioPct=audioSummary.total?Math.round((audioSummary.completed/audioSummary.total)*100):0;
   const essayProgressText=audioSummary.total
-    ? `有聲課已聽完 ${audioSummary.completed} / ${audioSummary.total} 題${audioSummary.inProgress?`・${audioSummary.inProgress} 題續聽中`:''}`
-    : '查看 AI 擬答架構與參考答案';
-  app.innerHTML=`<section class="exam-switcher" aria-label="選擇考試類別"><div><span class="eyebrow">考試類別</span><strong>選擇你的備考目標</strong></div>${Object.entries(examConfigs).map(([key,c])=>`<button class="exam-choice ${key===state.examType?'active':''} ${c.accent}" data-exam="${key}"><span class="exam-choice-icon">${key==='socialWorker'?'社':'公'}</span><span><b>${c.label}</b><small>${key==='socialWorker'?'專技高考・五大科目':'高考三級・兩大專業科目'}</small></span><i>${key===state.examType?'✓':'→'}</i></button>`).join('')}</section>
-  ${state.examType==='socialWorker'?`<section class="study-dashboard"><div><span>116年第一次考試倒數</span><strong>${days} 天</strong><small>2027 年 2 月 20 日</small></div><button id="reviewDue"><span>今日待複習</span><strong>${due.length} 題</strong><small>${weak?`優先：${esc(weak.subject)}`:'先完成第一題練習'}</small></button><div><span>本週目標</span><strong>${state.plan.weeklyGoal} 題</strong><button id="editPlan">調整 14 週計畫</button></div></section><section class="card daily-tasks"><h3>今日任務</h3>${studyEngine.dailyTasks(learningSnapshot()).map(task=>`<button class="row task" data-task="${task.kind}">${esc(task.label)} <strong>${task.count}</strong></button>`).join('')}<button id="sprintMode" class="row task">考前衝刺模式：弱科＋到期錯題</button></section><details class="card plan-card"><summary>14 週每日備考計畫</summary><p class="muted">起始日：${esc(state.plan.startDate||'2026-11-14')}・每週目標：${state.plan.weeklyGoal} 題；每日約 ${Math.ceil(state.plan.weeklyGoal/6)} 題，並依錯題與弱科動態調整。</p>${buildPlan().map(item=>`<div>第 ${item.week} 週｜${esc(item.focus)}｜每日 ${Math.ceil(item.count/6)} 題＋1 題申論</div>`).join('')}</details>${resume?`<button class="row resume-card" id="resume"><span class="quick-icon">↺</span><div><span class="eyebrow">接續練習</span><h3>${esc(resume.listTitle||'上次題單')}</h3><p>從第 ${resume.currentIndex+1} 題繼續</p></div><b>繼續 →</b></button>`:''}`:''}
-  <section class="hero ${config.accent}"><div><span class="eyebrow">${config.period} ${config.label}</span><h2>${isPublic?'準備公職社工師，從歷屆申論開始':'今天想從哪裡開始？'}</h2><p>${isPublic?'收錄考選部近五年正式試題，附 AI 擬答方向與參考答案。':'整合 2021–2026 歷屆試題、完整詳解與申論擬答。'}</p></div><div class="hero-stats"><div><strong>${questions.length.toLocaleString()}</strong><span>收錄題數</span></div><div><strong>${subjects.length}</strong><span>專業科目</span></div><div><strong>${config.period}</strong><span>收錄年度</span></div></div></section>
-  <div class="desktop-toolbar"><div><h2>題庫總覽</h2><p>依科目練習，或直接開始今日測驗</p></div><label class="search-wrap"><span>⌕</span><input class="search" id="search" type="search" placeholder="搜尋題目、筆記或標籤" aria-label="搜尋題目、筆記或標籤"></label></div>
-  <section class="filter-panel" aria-label="題庫條件篩選"><select id="filterSubject" aria-label="篩選科目"><option value="">全部科目</option>${subjects.map(s=>`<option>${esc(s)}</option>`).join('')}</select><select id="filterYear" aria-label="篩選年度"><option value="">全部年度</option>${[...new Set(questions.map(q=>q.year))].sort((a,b)=>b-a).map(y=>`<option value="${y}">${y} 年</option>`).join('')}</select><select id="filterType" aria-label="篩選題型"><option value="">全部題型</option><option value="multipleChoice">選擇題</option><option value="essay">申論題</option></select><select id="filterStatus" aria-label="篩選學習狀態"><option value="">全部學習狀態</option><option value="unanswered">未作答</option><option value="wrong">錯題</option><option value="favorite">收藏</option><option value="due">到期複習</option></select><button class="row" id="applyFilters">搜尋／篩選</button></section>
-  <section class="quick-grid"><button class="row quick-card primary-quick" id="random"><span class="quick-icon">↝</span><div><span class="eyebrow">快速開始</span><h3>${isPublic?'10 題隨機申論複習':'40 題隨機練習'}</h3><p>${isPublic?'從兩科近五年試題隨機抽題':'從所有歷屆選擇題智慧抽題'}</p></div><b>開始 →</b></button>
-  <button class="row quick-card" id="essays"><span class="quick-icon">🎧</span><div><span class="eyebrow">申論有聲課專區</span><h3>申論題總覽</h3><p>${esc(essayProgressText)}</p>${audioSummary.total?`<div class="essay-mini-progress" aria-hidden="true"><i style="width:${audioPct}%"></i></div>`:''}</div><b>瀏覽 →</b></button>
-  <button class="row quick-card" id="mockStart"><span class="quick-icon">◷</span><div><span class="eyebrow">國考模擬</span><h3>40 題分科模擬</h3><p>計時、標記待檢查，交卷後查看詳解</p></div><b>開始 →</b></button>
-  <button class="row quick-card" id="dataManagement"><span class="quick-icon">⇅</span><div><span class="eyebrow">資料保護</span><h3>備份與還原</h3><p>匯出或合併匯入本機學習紀錄</p></div><b>管理 →</b></button></section>
-  <div class="section-heading"><div><span class="section-title">${isPublic?'兩大專業科目':'五大科目'}</span><p>選擇科目查看歷屆試題與隨機練習</p></div><span class="desktop-only">${config.period.replace('–',' — ')}</span></div><section class="subject-grid ${isPublic?'public-subject-grid':''}">${subjects.map((s,i)=>`<button class="row subject ${isPublic?'public-subject':''}" data-subject="${esc(s)}"><span class="subject-index">0${i+1}</span><div class="subject-copy"><span class="subject-kind">${subjectInfo[s][0]}</span><h3>${esc(s)}</h3><p>${subjectInfo[s][1]}</p></div><div class="subject-tail"><strong>${questions.filter(q=>q.subject===s).length}</strong><span>題</span><i>→</i></div></button>`).join('')}</section>`;
+    ? `已聽完 ${audioSummary.completed} / ${audioSummary.total} 題${audioSummary.inProgress?`・${audioSummary.inProgress} 題續聽中`:''}`
+    : 'AI 結構擬答與名師有聲課';
+  const dailyTaskList=studyEngine.dailyTasks(learningSnapshot());
+  app.innerHTML=`
+  <section class="exam-switcher" aria-label="選擇考試類別">${Object.entries(examConfigs).map(([key,c])=>`<button class="exam-choice ${key===state.examType?'active':''} ${c.accent}" data-exam="${key}"><span class="exam-choice-icon">${key==='socialWorker'?'社':'公'}</span><span><b>${c.short}</b><small>${key==='socialWorker'?'專技五科':'公職兩科'}</small></span><i>${key===state.examType?'✓':''}</i></button>`).join('')}</section>
+  ${state.examType==='socialWorker'?`<section class="study-dashboard" aria-label="備考進度摘要"><div class="dash-cell"><span>倒數</span><strong class="tnum">${days} 天</strong></div><button id="reviewDue" class="dash-cell"><span>待複習</span><strong class="tnum">${due.length} 題</strong></button><div class="dash-cell"><span>週目標</span><strong class="tnum">${state.plan.weeklyGoal} 題</strong><button id="editPlan" class="dash-edit-pill" aria-label="調整 14 週計畫">調整</button></div></section>`:''}
+  ${resume?`<button class="row resume-card" id="resume"><span class="quick-icon">↺</span><div><span class="eyebrow">繼續上次進度</span><h3>${esc(resume.listTitle||'上次題單')}</h3><p class="tnum">第 ${resume.currentIndex+1} 題</p></div><b>繼續 →</b></button>`:''}
+  <section class="editorial-hub-hero">
+    <div class="hub-hero-head"><span class="eyebrow">${config.period} · ${questions.length.toLocaleString()} 題收錄</span><h2>${isPublic?'公職社工師申論精讀':'專注每一題，穩健累積上榜力'}</h2></div>
+    <div class="quick-grid">
+      <button class="row quick-card primary-quick" id="random"><span class="quick-icon">↝</span><div><span class="eyebrow">智慧刷題</span><h3>${isPublic?'10 題隨機申論':'智慧推薦 40 題'}</h3><p>${isPublic?'近五年兩科歷屆試題':'依弱科與錯題權重抽題'}</p></div><b>開始 →</b></button>
+      <button class="row quick-card sage-quick" id="essays"><span class="quick-icon">🎧</span><div><span class="eyebrow">名師有聲課</span><h3>申論題總覽</h3><p class="tnum">${esc(essayProgressText)}</p>${audioSummary.total?`<div class="essay-mini-progress" aria-hidden="true"><i style="width:${audioPct}%"></i></div>`:''}</div><b>收聽 →</b></button>
+    </div>
+    <div class="quick-secondary-row">
+      <button class="row quick-pill-btn" id="mockStart"><span class="quick-pill-ico">◷</span><span>40 題分科模擬考</span></button>
+      <button class="row quick-pill-btn" id="dataManagement"><span class="quick-pill-ico">⇅</span><span>學習紀錄備份還原</span></button>
+    </div>
+  </section>
+  <div class="section-heading"><div><span class="section-title">${isPublic?'兩大專業科目':'依考科精讀'}</span><p>橫向滑動選擇科目進入歷屆試題</p></div><span class="desktop-only tnum">${config.period.replace('–',' — ')}</span></div>
+  <section class="subject-grid ${isPublic?'public-subject-grid':''}" aria-label="考科快速導覽">${subjects.map((s,i)=>`<button class="row subject ${isPublic?'public-subject':''}" data-subject="${esc(s)}"><span class="subject-index tnum">0${i+1}</span><div class="subject-copy"><span class="subject-kind">${subjectInfo[s][0]}</span><h3>${esc(s)}</h3><p>${subjectInfo[s][1]}</p></div><div class="subject-tail"><strong class="tnum">${questions.filter(q=>q.subject===s).length}</strong><span>題</span><i>→</i></div></button>`).join('')}</section>
+  <section class="hub-search-bar" aria-label="題庫搜尋與篩選">
+    <div class="hub-search-row"><label class="search-wrap"><span aria-hidden="true">⌕</span><input class="search" id="search" type="search" placeholder="搜尋題目、法條、筆記或標籤" aria-label="搜尋題目、筆記或標籤"></label><button class="row filter-submit-btn" id="applyFilters">篩選</button></div>
+    <div class="filter-panel" aria-label="題庫條件篩選"><select id="filterSubject" aria-label="篩選科目"><option value="">全部科目</option>${subjects.map(s=>`<option>${esc(s)}</option>`).join('')}</select><select id="filterYear" aria-label="篩選年度"><option value="">全部年度</option>${[...new Set(questions.map(q=>q.year))].sort((a,b)=>b-a).map(y=>`<option value="${y}">${y} 年</option>`).join('')}</select><select id="filterType" aria-label="篩選題型"><option value="">全部題型</option><option value="multipleChoice">選擇題</option><option value="essay">申論題</option></select><select id="filterStatus" aria-label="篩選學習狀態"><option value="">全部狀態</option><option value="unanswered">未作答</option><option value="wrong">錯題</option><option value="favorite">收藏</option><option value="due">到期複習</option></select></div>
+  </section>
+  ${state.examType==='socialWorker'?`<details class="card plan-card"><summary><span>今日任務與 14 週備考計畫</span><small class="tnum">${weak?`弱科優先：${esc(weak.subject)}`:`正確率 ${accuracy}%`}</small></summary><div class="daily-tasks-inner">${dailyTaskList.map(task=>`<button class="row task" data-task="${task.kind}">${esc(task.label)} <strong class="tnum">${task.count}</strong></button>`).join('')}<button id="sprintMode" class="row task">考前衝刺模式：弱科＋到期錯題</button></div><p class="muted">起始日：${esc(state.plan.startDate||'2026-11-14')}・每週目標：${state.plan.weeklyGoal} 題（每日約 ${Math.ceil(state.plan.weeklyGoal/6)} 題）。</p><div class="plan-weeks">${buildPlan().map(item=>`<div>第 ${item.week} 週｜${esc(item.focus)}｜每日 ${Math.ceil(item.count/6)} 題＋1 題申論</div>`).join('')}</div></details>`:''}`;
   document.querySelectorAll('.exam-choice').forEach(b=>b.onclick=()=>{state.examType=b.dataset.exam;save();state.stack=[];render()});
   $('#random').onclick=()=>openList(isPublic?'10 題隨機申論複習':'智慧推薦 40 題',isPublic?shuffle(questions.filter(q=>q.type==='essay')).slice(0,10):studyEngine.weightedRecommendation(state.questions,learningSnapshot(),state.examType,40));
   $('#essays').onclick=()=>openList('申論題總覽',questions.filter(q=>q.type==='essay'));
@@ -431,13 +450,16 @@ function syncEssayAudioProgressUI(){
   const curEl=$('#essayAudioCurrent'), durEl=$('#essayAudioDuration'), seekEl=$('#essayAudioSeek');
   const curQ=state.currentList[state.currentIndex];
   const isCurrentTrack=Boolean(curQ&&sp.questionId===curQ.id&&sp.mode==='mp3');
-  const cur=isCurrentTrack?sp.currentTime:0;
-  const dur=isCurrentTrack?sp.duration:0;
+  const savedRec=curQ?getQuestionAudioProgress(curQ.id):null;
+  const cur=isCurrentTrack?sp.currentTime:(savedRec?.t||0);
+  const dur=isCurrentTrack?sp.duration:(savedRec?.d||0);
+  const pct=dur>0?Math.min(100,Math.max(0,(cur/dur)*100)):0;
   if(curEl)curEl.textContent=formatAudioTimeText(cur);
   if(durEl)durEl.textContent=formatAudioTimeText(dur);
   if(seekEl&&!sp.seeking){
     seekEl.value=dur>0?String(Math.min(1000,Math.max(0,Math.round((cur/dur)*1000)))):'0';
     seekEl.disabled=!(isCurrentTrack&&dur>0);
+    seekEl.style.setProperty('--seek-pct',`${pct.toFixed(1)}%`);
     seekEl.setAttribute('aria-valuetext',dur>0?`${formatAudioTimeText(cur)} / ${formatAudioTimeText(dur)}`:'尚未載入');
   }
   const backBtn=$('#essayAudioSeekBack'), fwdBtn=$('#essayAudioSeekFwd');
@@ -584,7 +606,14 @@ if(isSpeechSupported()){
     });
   }catch(_){}
 }
+const PLAY_ICON_SVG='<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11-6.86a1 1 0 0 0 0-1.7l-11-6.86A1 1 0 0 0 8 5.14z"/></svg>';
+const PAUSE_ICON_SVG='<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4.5" height="15" rx="1.4"/><rect x="13.5" y="4.5" width="4.5" height="15" rx="1.4"/></svg>';
+const BACK15_SVG='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a7.5 7.5 0 1 1-6.5 3.75"/><path d="M12 5L9.2 2.8M12 5L9.5 7.6"/><text x="12" y="15.4" text-anchor="middle" fill="currentColor" stroke="none" font-size="7.2" font-weight="700" font-family="system-ui,sans-serif">15</text></svg>';
+const FWD15_SVG='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a7.5 7.5 0 1 0 6.5 3.75"/><path d="M12 5l2.8-2.2M12 5l2.5 2.6"/><text x="12" y="15.4" text-anchor="middle" fill="currentColor" stroke="none" font-size="7.2" font-weight="700" font-family="system-ui,sans-serif">15</text></svg>';
+const NEXT_ICON_SVG='<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.5 6.2a1 1 0 0 1 1.54-.84l8.46 5.8a1 1 0 0 1 0 1.68l-8.46 5.8A1 1 0 0 1 5.5 17.8V6.2zM17 6a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1V6z"/></svg>';
+
 function syncEssaySpeechUI(scrollActive=false){
+  syncEssayMiniPlayerUI();
   const sp=state.essaySpeech;
   const curQ=state.currentList[state.currentIndex];
   const mp3Entry=getEssayAudioEntry(curQ);
@@ -594,15 +623,13 @@ function syncEssaySpeechUI(scrollActive=false){
   if(playBtn){
     playBtn.classList.toggle('is-active',isPlaying);
     playBtn.setAttribute('aria-pressed',String(isPlaying));
-    if(usingMp3){
-      playBtn.textContent=isPlaying?'🎧 播放中':(isPaused?'▶ 繼續播放':'🎧 播放名師有聲課');
-    }else{
-      playBtn.textContent=isPlaying?'🔊 朗讀中':(isPaused?'▶ 繼續朗讀':'🔊 朗讀本題');
-    }
+    playBtn.setAttribute('aria-label',isPlaying?'暫停名師有聲課':(isPaused?'繼續播放名師有聲課':(usingMp3?'播放名師有聲課':'朗讀本題')));
+    playBtn.innerHTML=isPlaying?PAUSE_ICON_SVG:PLAY_ICON_SVG;
   }
   if(pauseBtn){
     pauseBtn.disabled=sp.status==='idle';
-    pauseBtn.textContent=isPaused?'▶ 繼續':'⏸ 暫停';
+    pauseBtn.setAttribute('aria-label',isPaused?'繼續播放':'暫停播放');
+    pauseBtn.textContent=isPaused?'繼續':'暫停';
   }
   if(stopBtn){
     stopBtn.disabled=sp.status==='idle';
@@ -613,33 +640,37 @@ function syncEssaySpeechUI(scrollActive=false){
     btn.setAttribute('aria-pressed',String(active));
   });
   const commuteToggle=$('#essayCommuteToggle');
-  if(commuteToggle)commuteToggle.checked=Boolean(sp.continuous);
+  if(commuteToggle){
+    commuteToggle.checked=Boolean(sp.continuous);
+    commuteToggle.closest('.commute-pill')?.classList.toggle('is-on',Boolean(sp.continuous));
+  }
   const badgeEl=$('#essayAudioModeBadge');
   if(badgeEl){
     if(usingMp3){
       badgeEl.className='essay-audio-badge is-mp3';
-      badgeEl.textContent='🎧 名師有聲課（MP3）';
+      badgeEl.textContent='🎧 名師有聲課';
     }else{
       badgeEl.className='essay-audio-badge is-tts';
-      badgeEl.textContent=mp3Entry?'🎙 內建朗讀備援中':'🎙 內建語音朗讀';
+      badgeEl.textContent=mp3Entry?'🎙 語音備援':'🎙 語音朗讀';
     }
   }
   if(statusEl){
     if(sp.statusNote)statusEl.textContent=sp.statusNote;
-    else if(isPlaying&&sp.mode==='mp3')statusEl.textContent=`🎧 名師有聲課播放中（${formatRateLabel(sp.rate)}｜支援 iPhone 鎖屏連播）`;
-    else if(isPaused&&sp.mode==='mp3')statusEl.textContent=`⏸ 已暫停於 ${formatAudioTimeText(sp.currentTime)} / ${formatAudioTimeText(sp.duration)}`;
-    else if(isPlaying&&sp.activeLabel)statusEl.textContent=`▶ 正在朗讀：${sp.activeLabel}（${formatRateLabel(sp.rate)}）`;
-    else if(isPaused&&sp.activeLabel)statusEl.textContent=`⏸ 已暫停於：${sp.activeLabel}`;
-    else if(mp3Entry)statusEl.textContent=mp3Entry.sourceKind==='cdn'
-      ? '已連結永久高速 CDN 名師有聲課 MP3，鎖屏放口袋可自動連播下一題'
-      : '已連結雲端名師有聲課 MP3，鎖屏放口袋可自動連播下一題';
-    else statusEl.textContent='依序朗讀：題目 → 起 → 承 → 轉 → 合 → 核心理論與法規清單';
+    else if(isPlaying&&sp.mode==='mp3')statusEl.textContent=`名師有聲課播放中 · ${formatRateLabel(sp.rate)} · 支援鎖屏連播`;
+    else if(isPaused&&sp.mode==='mp3')statusEl.textContent=`已暫停於 ${formatAudioTimeText(sp.currentTime)} / ${formatAudioTimeText(sp.duration)}`;
+    else if(isPlaying&&sp.activeLabel)statusEl.textContent=`正在朗讀：${sp.activeLabel}（${formatRateLabel(sp.rate)}）`;
+    else if(isPaused&&sp.activeLabel)statusEl.textContent=`已暫停於：${sp.activeLabel}`;
+    else if(mp3Entry)statusEl.textContent='名師有聲課 MP3 就緒 · 支援鎖屏自動連播';
+    else statusEl.textContent='內建語音朗讀就緒';
   }
   const fallbackBtn=$('#essayUseTtsFallback');
   if(fallbackBtn)fallbackBtn.classList.toggle('hidden',!(sp.mp3Failed&&isSpeechSupported()));
+  const dock=$('#essayMiniPlayer');
+  if(dock&&sp.mp3Failed)dock.classList.remove('is-collapsed');
+  const eq=$('#miniEqBars');
+  if(eq)eq.classList.toggle('is-playing',isPlaying&&sp.questionId===curQ?.id);
   syncEssayAudioProgressUI();
   syncEssayListenedButtonUI();
-  syncEssayMiniPlayerUI();
   let activeEl=null;
   document.querySelectorAll('[data-speech-segment]').forEach(el=>{
     const match=Boolean(sp.mode==='tts'&&sp.activeSegment&&el.dataset.speechSegment===sp.activeSegment);
@@ -1107,12 +1138,43 @@ function shouldShowEssayMiniPlayer(){
   if(state.view!=='question')return false;
   const q=state.currentList[state.currentIndex];
   if(!q||q.type!=='essay')return false;
-  const sp=state.essaySpeech;
-  if(sp.questionId===q.id&&(sp.status==='playing'||sp.status==='paused'))return true;
-  const bar=$('.essay-sprint-bar');
-  if(!bar)return false;
-  const rect=bar.getBoundingClientRect();
-  return rect.bottom<70;
+  return Boolean(getEssayAudioEntry(q)||isSpeechSupported());
+}
+function ensureEssayMiniPlayerDom(){
+  const bar=$('#essayMiniPlayer');
+  if(!bar||bar.dataset.dockReady==='1')return bar;
+  bar.dataset.dockReady='1';
+  bar.innerHTML=`<button type="button" class="island-handle-btn" data-mini-action="collapse" aria-label="展開或收合底部播放控制島" aria-expanded="true"><span class="island-notch" aria-hidden="true"></span></button>
+    <div class="island-top-row">
+      <div class="island-meta-left">
+        <span id="miniEqBars" class="eq-bars" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <div class="island-title-wrap">
+          <strong id="miniTrackTitle">名師有聲課</strong>
+          <span id="essaySpeechStatus" class="island-status-line" aria-live="polite">名師有聲課 MP3 就緒</span>
+        </div>
+      </div>
+      <div class="island-time-readout tnum"><span id="essayAudioCurrent">0:00</span><span class="time-sep">/</span><span id="essayAudioDuration">0:00</span></div>
+    </div>
+    <div id="islandSeekWrap" class="island-seek-wrap">
+      <input type="range" id="essayAudioSeek" class="essay-seek-bar island-seek" min="0" max="1000" step="1" value="0" aria-label="拖曳調整播放進度" disabled>
+    </div>
+    <div class="island-transport-row">
+      <button type="button" class="island-icon-btn" id="essayAudioSeekBack" data-mini-action="back15" aria-label="倒退 15 秒" disabled>${BACK15_SVG}</button>
+      <button type="button" class="island-play-main" id="essaySpeechPlay" data-mini-action="toggle" aria-label="播放名師有聲課" aria-pressed="false">${PLAY_ICON_SVG}</button>
+      <button type="button" class="island-icon-btn" id="essayAudioSeekFwd" data-mini-action="fwd15" aria-label="快轉 15 秒" disabled>${FWD15_SVG}</button>
+      <button type="button" class="island-pill-sub" id="essaySpeechPause" data-mini-action="pause" aria-label="暫停播放" disabled>暫停</button>
+      <button type="button" class="island-icon-btn island-next-btn" data-mini-action="next" aria-label="下一題申論">${NEXT_ICON_SVG}</button>
+    </div>
+    <div class="island-bottom-row">
+      <div class="speech-rate-group island-rate-group" role="group" aria-label="播放語速">${SPEECH_RATES.map(r=>`<button type="button" class="speech-rate-btn" data-speech-rate="${r}" aria-pressed="false">${formatRateLabel(r)}</button>`).join('')}</div>
+      <label class="commute-pill ${state.essaySpeech.continuous?'is-on':''}"><input type="checkbox" id="essayCommuteToggle" ${state.essaySpeech.continuous?'checked':''}><span class="commute-dot" aria-hidden="true"></span><span>連播</span></label>
+      <button type="button" class="island-stop-btn" id="essaySpeechStop" data-mini-action="stop" aria-label="停止播放" disabled>⏹</button>
+    </div>
+    <div class="island-diag-row">
+      <span id="essayAudioModeBadge" class="essay-audio-badge is-mp3">🎧 名師有聲課</span>
+      <button type="button" id="essayUseTtsFallback" class="essay-sprint-btn essay-fallback-btn hidden" data-mini-action="fallback">🔊 改用內建語音朗讀</button>
+    </div>`;
+  return bar;
 }
 function syncEssayMiniPlayerUI(){
   const bar=$('#essayMiniPlayer');
@@ -1121,63 +1183,18 @@ function syncEssayMiniPlayerUI(){
   bar.classList.toggle('hidden',!visible);
   if(document.body)document.body.classList.toggle('has-mini-player',visible);
   if(!visible)return;
+  ensureEssayMiniPlayerDom();
   const q=state.currentList[state.currentIndex];
   const sp=state.essaySpeech;
-  const isPlaying=sp.status==='playing'&&sp.questionId===q.id;
-  const isMp3Active=sp.mode==='mp3'&&sp.questionId===q.id;
+  const mp3Entry=getEssayAudioEntry(q);
   const pos=window.essayStudyTools?window.essayStudyTools.essayPositionInfo(state.currentList,state.currentIndex):{nextIndex:-1};
-  const savedRec=getQuestionAudioProgress(q.id);
-  const cur=isMp3Active?sp.currentTime:(savedRec?.t||0);
-  const dur=isMp3Active?sp.duration:(savedRec?.d||0);
-  const pct=dur>0?Math.min(100,Math.max(0,Math.round((cur/dur)*100))):0;
-  const trackLabel=`${q.year}第${q.session}次｜${q.subject}`;
-  const timeText=dur>0?`${formatAudioTimeText(cur)} / ${formatAudioTimeText(dur)}`:(isPlaying?'播放中':'名師有聲課');
-  if(bar.dataset.qid!==q.id){
-    bar.dataset.qid=q.id;
-    bar.innerHTML=`<div class="mini-progress-track" aria-hidden="true"><i id="miniProgressFill" style="width:${pct}%"></i></div>
-      <div class="mini-audio-inner">
-        <button type="button" class="mini-audio-meta" data-mini-action="top" aria-label="捲回頂部有聲課控制列">
-          <strong id="miniTrackTitle">${esc(trackLabel)}</strong>
-          <span id="miniTrackTime">${esc(timeText)}</span>
-        </button>
-        <div class="mini-audio-controls">
-          <button type="button" class="mini-ctrl-btn" data-mini-action="back15" aria-label="倒退 15 秒" ${isMp3Active&&dur>0?'':'disabled'}>↺15</button>
-          <button type="button" class="mini-ctrl-btn mini-play-btn ${isPlaying?'is-active':''}" data-mini-action="toggle" aria-label="${isPlaying?'暫停':'播放'}" aria-pressed="${isPlaying}">${isPlaying?'⏸':'▶'}</button>
-          <button type="button" class="mini-ctrl-btn" data-mini-action="fwd15" aria-label="快轉 15 秒" ${isMp3Active&&dur>0?'':'disabled'}>15↻</button>
-          <button type="button" class="mini-ctrl-btn mini-rate-btn" data-mini-action="rate" aria-label="切換語速">${formatRateLabel(sp.rate)}</button>
-          <button type="button" class="mini-ctrl-btn" data-mini-action="next" aria-label="下一題申論" ${pos.nextIndex<0?'disabled':''}>⏭</button>
-        </div>
-      </div>`;
-    return;
-  }
-  const fill=$('#miniProgressFill');if(fill)fill.style.width=`${pct}%`;
+  const trackLabel=mp3Entry?.title?mp3Entry.title:`${q.year}第${q.session}次 · ${q.subject}`;
   const titleEl=$('#miniTrackTitle');if(titleEl)titleEl.textContent=trackLabel;
-  const timeEl=$('#miniTrackTime');if(timeEl)timeEl.textContent=timeText;
-  const playBtn=bar.querySelector('[data-mini-action="toggle"]');
-  if(playBtn){
-    playBtn.classList.toggle('is-active',isPlaying);
-    playBtn.setAttribute('aria-pressed',String(isPlaying));
-    playBtn.setAttribute('aria-label',isPlaying?'暫停':'播放');
-    playBtn.textContent=isPlaying?'⏸':'▶';
-  }
-  const backBtn=bar.querySelector('[data-mini-action="back15"]');
-  if(backBtn)backBtn.disabled=!(isMp3Active&&dur>0);
-  const fwdBtn=bar.querySelector('[data-mini-action="fwd15"]');
-  if(fwdBtn)fwdBtn.disabled=!(isMp3Active&&dur>0);
-  const rateBtn=bar.querySelector('[data-mini-action="rate"]');
-  if(rateBtn)rateBtn.textContent=formatRateLabel(sp.rate);
+  const seekWrap=$('#islandSeekWrap');if(seekWrap)seekWrap.classList.toggle('hidden',!mp3Entry);
   const nextBtn=bar.querySelector('[data-mini-action="next"]');
   if(nextBtn)nextBtn.disabled=pos.nextIndex<0;
-}
-if(typeof window!=='undefined'){
-  window.addEventListener('scroll',()=>{
-    if(state.view!=='question'||miniPlayerScrollPending)return;
-    miniPlayerScrollPending=true;
-    requestAnimationFrame(()=>{
-      miniPlayerScrollPending=false;
-      syncEssayMiniPlayerUI();
-    });
-  },{passive:true});
+  const eq=$('#miniEqBars');
+  if(eq)eq.classList.toggle('is-playing',sp.status==='playing'&&sp.questionId===q.id);
 }
 function setEssaySpeechVoice(voiceName,q){
   const sp=state.essaySpeech;
@@ -1220,19 +1237,23 @@ function renderEssayModelInnerHtml(q){
         ${theoryHints.length?`<details class="essay-blind-hints essay-blind-hints-box"><summary>💡 卡關需要提示？（展開 ${theoryHints.length} 個核心理論與法規）</summary><div class="essay-chip-list">${theoryHints.map(item=>`<span class="essay-concept-chip">${esc(item)}</span>`).join('')}</div></details>`:''}
       </div>`
     : '';
-  const stagesHtml=`<div class="essay-stages">${ESSAY_STAGES.map(([key,badge,fallbackTitle])=>{
+  const stageShortRole={qi:'破題定調',cheng:'理論法規',zhuan:'實務反思',he:'政策收尾'};
+  const stagesHtml=`<div class="essay-stages essay-timeline">${ESSAY_STAGES.map(([key,badge,fallbackTitle])=>{
     const part=model[key]||{};
     const heading=part.title||fallbackTitle;
+    const roleTag=stageShortRole[key]||'';
     const isRevealed=!blind||state.essayRevealedStages.has(key);
     if(blind&&!isRevealed){
       return `<article class="essay-stage essay-stage-${key} is-blind-masked" data-speech-segment="${key}" data-blind-stage="${key}" role="button" tabindex="0" aria-expanded="false" aria-label="點擊揭曉${badge}段：${esc(heading)}">
-        <header class="essay-stage-head"><span class="essay-stage-badge">${badge}</span><strong>${esc(heading)}</strong><span class="essay-stage-pill">點擊揭曉</span></header>
-        <div class="essay-stage-mask"><span class="essay-mask-icon">👁</span><span>內文已遮蔽 — 先在腦中回想「${badge}｜${esc(heading)}」要點，點擊此卡片即可揭曉比對</span></div>
+        <span class="timeline-node" aria-hidden="true"></span>
+        <header class="essay-stage-head"><span class="essay-stage-badge">${badge}｜${roleTag}</span><strong>${esc(heading)}</strong><span class="essay-stage-pill">點擊揭曉</span></header>
+        <div class="essay-stage-mask"><span class="essay-mask-icon">👁</span><span>內文已遮蔽 — 先在腦中回想「${badge}｜${esc(heading)}」要點，點擊即可揭曉</span></div>
       </article>`;
     }
     return `<article class="essay-stage essay-stage-${key} ${blind?'is-blind-revealed':''}" data-speech-segment="${key}" data-blind-stage="${key}">
-      <header class="essay-stage-head"><span class="essay-stage-badge">${badge}</span><strong>${esc(heading)}</strong>${blind?`<button type="button" class="essay-remask-btn" data-remask-stage="${key}">重新遮蔽</button>`:''}</header>
-      <div class="essay-stage-text">${esc(part.content||'待補充')}</div>
+      <span class="timeline-node" aria-hidden="true"></span>
+      <header class="essay-stage-head"><span class="essay-stage-badge">${badge}｜${roleTag}</span><strong>${esc(heading)}</strong>${blind?`<button type="button" class="essay-remask-btn" data-remask-stage="${key}">重遮</button>`:''}</header>
+      <div class="essay-stage-text">${formatStudyRichHtml(part.content||'待補充')}</div>
     </article>`;
   }).join('')}</div>`;
   return `${blindBanner}${stagesHtml}`;
@@ -1288,65 +1309,39 @@ async function copyTextToClipboard(text){
   document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();
 }
 function renderEssaySprintBarHtml(q){
-  const speechOk=isSpeechSupported();
-  const sp=state.essaySpeech;
-  const mp3Entry=getEssayAudioEntry(q);
-  const hasAnyAudio=Boolean(mp3Entry||speechOk);
-  const isThisMp3Active=Boolean(sp.questionId===q.id&&sp.mode==='mp3');
   const pos=window.essayStudyTools?window.essayStudyTools.essayPositionInfo(state.currentList,state.currentIndex):{position:1,total:1,prevIndex:-1,nextIndex:-1};
   const hasModel=Boolean(q.essayGuide?.modelAnswer);
-  const exportEssays=getSubjectExportEssays(q);
-  const progressBarHtml=mp3Entry
-    ? `<div class="essay-audio-progress-row" aria-label="名師有聲課播放進度">
-        <input type="range" id="essayAudioSeek" class="essay-seek-bar" min="0" max="1000" step="1" value="${isThisMp3Active&&sp.duration>0?Math.round((sp.currentTime/sp.duration)*1000):0}" aria-label="拖曳調整播放進度" ${isThisMp3Active&&sp.duration>0?'':'disabled'}>
-        <div class="podcast-time-pair">
-          <span class="essay-audio-time" id="essayAudioCurrent">${formatAudioTimeText(isThisMp3Active?sp.currentTime:0)}</span>
-          <span class="essay-audio-time" id="essayAudioDuration">${formatAudioTimeText(isThisMp3Active?sp.duration:0)}</span>
-        </div>
-        <button type="button" class="essay-seek-btn" id="essayAudioSeekBack" aria-label="倒退 15 秒" ${isThisMp3Active&&sp.duration>0?'':'disabled'}>↺ 15s</button>
-        <span class="essay-audio-time" aria-hidden="true"></span>
-        <button type="button" class="essay-seek-btn" id="essayAudioSeekFwd" aria-label="快轉 15 秒" ${isThisMp3Active&&sp.duration>0?'':'disabled'}>15s ↻</button>
+  const isDone=getQuestionAudioStatus(q.id)==='completed';
+  const navControls=pos.total>1
+    ? `<div class="essay-nav-inline">
+        <button type="button" class="essay-action-btn essay-nav-mini" id="essayPrevBtn" aria-label="上一題申論" ${pos.prevIndex<0?'disabled':''}>‹</button>
+        <span class="essay-nav-count tnum">${pos.position} / ${pos.total}</span>
+        <button type="button" class="essay-action-btn essay-nav-mini" id="essayNextBtn" aria-label="下一題申論" ${pos.nextIndex<0?'disabled':''}>›</button>
       </div>`
     : '';
+  return `<section class="essay-sprint-bar essay-slim-toolbar" aria-label="申論閱讀工具列">
+    ${hasModel?`<button type="button" class="essay-sprint-btn essay-blind-toggle ${state.essayBlindMode?'is-active':''}" id="toggleBlindMode" aria-pressed="${state.essayBlindMode}">${state.essayBlindMode?'🧠 盲測中':'🧠 盲測'}</button>`:''}
+    ${navControls}
+    <button type="button" id="essayMarkListenedBtn" class="essay-listened-toggle ${isDone?'is-done':''}" aria-pressed="${isDone}">${isDone?'✓ 已聽完':'○ 已聽完'}</button>
+  </section>`;
+}
+function renderEssayExtraToolsHtml(q){
+  const speechOk=isSpeechSupported();
+  const mp3Entry=getEssayAudioEntry(q);
+  const exportEssays=getSubjectExportEssays(q);
   const voicePickerInner=speechOk
     ? `<div class="essay-voice-row">
         <label class="essay-voice-picker" for="essayVoiceSelect">
           <span>🎙 內建朗讀聲音</span>
           <select id="essayVoiceSelect" class="essay-voice-select" aria-label="選擇中文朗讀聲音">${buildVoiceOptionsHtml()}</select>
         </label>
-        <p class="essay-voice-tip">💡 離線或尚未綁定雲端 MP3 時自動使用瀏覽器內建語音；Edge 可選「★ HsiaoChen Online (Natural)」，iOS/Mac 可於系統「輔助使用＞語音內容」下載進階版聲音。</p>
+        <p class="essay-voice-tip">💡 離線時自動降級使用瀏覽器內建語音。</p>
       </div>`
     : '';
-  const voiceBlockHtml=mp3Entry&&speechOk
-    ? `<details class="essay-tts-fallback-box"><summary>內建語音朗讀備援設定（離線自動降級）</summary>${voicePickerInner}</details>`
-    : voicePickerInner;
-  const isDone=getQuestionAudioStatus(q.id)==='completed';
-  const speechControls=hasAnyAudio
-    ? `<div class="podcast-deck">
-        <div class="essay-audio-head">
-          <span id="essayAudioModeBadge" class="essay-audio-badge ${mp3Entry?'is-mp3':'is-tts'}">${mp3Entry?'🎧 名師有聲課（MP3）':'🎙 內建語音朗讀'}</span>
-          ${mp3Entry&&mp3Entry.title?`<small class="essay-audio-track-title">${esc(mp3Entry.title)}</small>`:''}
-          <button type="button" id="essayMarkListenedBtn" class="essay-listened-toggle ${isDone?'is-done':''}" aria-pressed="${isDone}">${isDone?'✓ 已聽完':'○ 標記已聽完'}</button>
-        </div>
-        ${progressBarHtml}
-        <div class="essay-speech-row">
-          <button type="button" class="essay-sprint-btn essay-speech-play ${sp.status==='playing'?'is-active':''}" id="essaySpeechPlay" aria-pressed="${sp.status==='playing'}">${mp3Entry?(sp.status==='playing'?'🎧 播放中':(sp.status==='paused'?'▶ 繼續播放':'🎧 播放名師有聲課')):(sp.status==='playing'?'🔊 朗讀中':(sp.status==='paused'?'▶ 繼續朗讀':'🔊 朗讀本題'))}</button>
-          <button type="button" class="essay-sprint-btn" id="essaySpeechPause" ${sp.status==='idle'?'disabled':''}>${sp.status==='paused'?'▶ 繼續':'⏸ 暫停'}</button>
-          <button type="button" class="essay-sprint-btn" id="essaySpeechStop" ${sp.status==='idle'?'disabled':''}>⏹ 停止</button>
-          <div class="speech-rate-group" role="group" aria-label="播放語速">${SPEECH_RATES.map(r=>`<button type="button" class="speech-rate-btn ${sp.rate===r?'is-active':''}" data-speech-rate="${r}" aria-pressed="${sp.rate===r}">${formatRateLabel(r)}</button>`).join('')}</div>
-        </div>
-        <div class="essay-commute-row">
-          <label class="commute-toggle"><input type="checkbox" id="essayCommuteToggle" ${sp.continuous?'checked':''}><span>🔁 自動連播下一題（iPhone 鎖屏無縫續播）</span></label>
-          <div class="essay-status-wrap">
-            <span id="essaySpeechStatus" class="speech-status" aria-live="polite">${mp3Entry?(mp3Entry.sourceKind==='cdn'?'已連結永久高速 CDN 名師有聲課 MP3，鎖屏放口袋可自動連播下一題':'已連結雲端名師有聲課 MP3，鎖屏放口袋可自動連播下一題'):'依序朗讀：題目 → 起 → 承 → 轉 → 合 → 核心理論與法規清單'}</span>
-            ${speechOk?`<button type="button" id="essayUseTtsFallback" class="essay-sprint-btn essay-fallback-btn ${sp.mp3Failed?'':'hidden'}">🔊 改用內建語音朗讀本題</button>`:''}
-          </div>
-        </div>
-        ${voiceBlockHtml}
-      </div>`
+  const voiceBlockHtml=speechOk
+    ? `<details class="essay-tts-fallback-box"><summary>🎙 內建語音朗讀備援設定（離線自動降級）</summary>${voicePickerInner}</details>`
     : '';
   const exportControlsInner=`<div class="essay-export-row">
-    <div class="essay-export-head"><span>🎧 匯出自然口語講稿（適配 NotebookLM / Gemini 聽讀）</span></div>
     <div class="essay-export-actions">
       <button type="button" class="essay-sprint-btn essay-export-primary" id="copyAndOpenNotebookLm">🚀 複製講稿並開啟 NotebookLM</button>
       <button type="button" class="essay-sprint-btn essay-export-btn" id="copyPodcastPrompt">🎙 複製 Podcast 雙人對談提示詞</button>
@@ -1355,26 +1350,9 @@ function renderEssaySprintBarHtml(q){
     </div>
     <p id="essayExportFeedback" class="essay-export-feedback hidden" role="status" aria-live="polite"></p>
   </div>`;
-  const exportControls=mp3Entry
-    ? `<details class="essay-export-box"><summary>📤 匯出講稿至 NotebookLM / Gemini（4 項進階工具）</summary>${exportControlsInner}</details>`
-    : exportControlsInner;
-  const navControls=pos.total>1
-    ? `<div class="essay-nav-inline">
-        <button type="button" class="essay-action-btn" id="essayPrevBtn" ${pos.prevIndex<0?'disabled':''}>‹ 上一題</button>
-        <span class="essay-nav-count">題單申論 ${pos.position} / ${pos.total}</span>
-        <button type="button" class="essay-action-btn" id="essayNextBtn" ${pos.nextIndex<0?'disabled':''}>下一題 ›</button>
-      </div>`
-    : '';
-  return `<section class="essay-sprint-bar card" aria-label="申論衝刺訓練控制列">
-    <div class="essay-sprint-top">
-      <div class="essay-sprint-title"><span class="eyebrow">考前衝刺工具</span><strong>聽讀記憶與主動回憶</strong></div>
-      <div class="essay-sprint-quick">
-        ${hasModel?`<button type="button" class="essay-sprint-btn essay-blind-toggle ${state.essayBlindMode?'is-active':''}" id="toggleBlindMode" aria-pressed="${state.essayBlindMode}">${state.essayBlindMode?'🧠 盲測模式：開啟':'🧠 盲測練習模式'}</button>`:''}
-        ${navControls}
-      </div>
-    </div>
-    ${speechControls}
-    ${exportControls}
+  return `<section class="card essay-extra-tools" aria-label="進階聽讀與匯出工具">
+    <details class="essay-export-box"><summary>📤 匯出講稿至 NotebookLM / Gemini（4 項進階工具）</summary>${exportControlsInner}</details>
+    ${voiceBlockHtml}
   </section>`;
 }
 function renderEssayAnswersHtml(q){
@@ -1382,30 +1360,30 @@ function renderEssayAnswersHtml(q){
   const notice=q.aiContent?.limitations||'非考選部官方標準答案或評分依據；法規與實務請以考試當年度有效規定為準。';
   const analysisContent=analysis
     ? `<div class="essay-analysis-grid">
-        <section class="essay-analysis-block"><h4><span>🎯</span> 審題與破題關鍵</h4><ul>${(analysis.focusAndTraps||[]).map(item=>`<li>${esc(item)}</li>`).join('')}</ul></section>
+        <section class="essay-analysis-block"><h4><span>🎯</span> 審題與破題關鍵</h4><ul>${(analysis.focusAndTraps||[]).map(item=>`<li>${formatStudyRichHtml(item)}</li>`).join('')}</ul></section>
         <section class="essay-analysis-block" data-speech-segment="theories"><h4><span>📚</span> 核心理論與法規清單</h4><div class="essay-chip-list">${(analysis.theoriesAndLaws||[]).map(item=>`<span class="essay-concept-chip">${esc(item)}</span>`).join('')}</div></section>
-        <section class="essay-analysis-block"><h4><span>✦</span> 架構與配分要點</h4><ul>${(analysis.scoringRubric||[]).map(item=>`<li>${esc(item)}</li>`).join('')}</ul></section>
+        <section class="essay-analysis-block"><h4><span>✦</span> 架構與配分要點</h4><ul>${(analysis.scoringRubric||[]).map(item=>`<li>${formatStudyRichHtml(item)}</li>`).join('')}</ul></section>
       </div>`
-    : `<div class="essay-legacy-text">${esc(q.explanation||'待補充')}</div>`;
+    : `<div class="essay-legacy-text">${formatStudyRichHtml(q.explanation||'待補充')}</div>`;
   return `<div class="essay-answers">
     <section class="answer-box essay-model-card">
       <div class="essay-card-head">
-        <h3><span>01</span> AI 參考擬答（起・承・轉・合）</h3>
+        <h3><span>01</span> 結構化參考擬答（起・承・轉・合）</h3>
         <div class="essay-card-actions">
-          <button type="button" class="essay-action-btn" id="toggleEssayModel" aria-expanded="true">收合擬答</button>
-          <button type="button" class="essay-action-btn" id="copyEssayModel">複製擬答</button>
+          <button type="button" class="essay-action-btn" id="toggleEssayModel" aria-expanded="true">收合</button>
+          <button type="button" class="essay-action-btn" id="copyEssayModel">複製</button>
         </div>
       </div>
-      <p class="essay-disclaimer">${model?'結構化四段式參考擬答｜':'參考擬答（舊版格式）｜'}${esc(notice)}</p>
       <div id="essayModelBody" class="essay-model-body">${renderEssayModelInnerHtml(q)}</div>
+      <p class="essay-disclaimer essay-disclaimer-foot">${esc(notice)}</p>
     </section>
     <section class="answer-box essay-analysis-card">
       <div class="essay-card-head">
         <h3><span>02</span> 答題解析與得分要點</h3>
       </div>
       ${analysisContent}
-      <p class="essay-disclaimer essay-disclaimer-foot">${esc(notice)}</p>
     </section>
+    ${renderEssayExtraToolsHtml(q)}
   </div>`;
 }
 function renderEssayHtml(q,context){
@@ -1434,15 +1412,16 @@ function recordPracticeAttempt(q,answer,correct){
 }
 function renderMcExplanationHtml(q,passed){
   const parsed=window.essayStudyTools?.parseMcExplanation?window.essayStudyTools.parseMcExplanation(q.explanation):null;
+  const stateCls=passed?'is-correct':'is-wrong';
   if(!parsed){
-    return `<div class="answer-box"><h3>💡 完整詳解</h3><div style="white-space:pre-wrap;line-height:1.75">${esc(q.explanation)}</div><p class="muted">詳解為學習輔助；選擇題答案以考選部公告及更正答案為準。法規題請以該考試年度有效法規為準。</p></div>`;
+    return `<div class="answer-box mc-exp-card ${stateCls}"><h3>核心詳解</h3><div style="white-space:pre-wrap;line-height:1.8">${formatStudyRichHtml(q.explanation)}</div><p class="muted">詳解為學習輔助；選擇題答案以考選部公告及更正答案為準。法規題請以該考試年度有效法規為準。</p></div>`;
   }
-  return `<div class="answer-box mc-exp-structured">
-    <h3>💡 核心詳解</h3>
-    ${parsed.core?`<div class="mc-exp-section"><h4>核心判斷</h4><p>${esc(parsed.core)}</p></div>`:''}
-    ${parsed.reason?`<div class="mc-exp-section"><h4>正確答案與理由</h4><p>${esc(parsed.reason)}</p></div>`:''}
-    ${parsed.takeaway?`<div class="mc-exp-takeaway"><strong>✦ 考點一句記</strong><p>${esc(parsed.takeaway)}</p></div>`:''}
-    ${parsed.optionsBreakdown?`<details class="mc-exp-breakdown" ${passed?'':'open'}><summary>${passed?'展開四選項逐項解析':'收合四選項逐項解析'}</summary><div class="mc-exp-options">${esc(parsed.optionsBreakdown)}</div></details>`:''}
+  return `<div class="answer-box mc-exp-structured mc-exp-card ${stateCls}">
+    <h3>核心詳解</h3>
+    ${parsed.core?`<div class="mc-exp-section"><h4>核心判斷</h4><p>${formatStudyRichHtml(parsed.core)}</p></div>`:''}
+    ${parsed.reason?`<div class="mc-exp-section"><h4>正確答案與理由</h4><p>${formatStudyRichHtml(parsed.reason)}</p></div>`:''}
+    ${parsed.takeaway?`<div class="mc-exp-takeaway"><strong>✦ 考點一句記</strong><p>${formatStudyRichHtml(parsed.takeaway)}</p></div>`:''}
+    ${parsed.optionsBreakdown?`<details class="mc-exp-breakdown" ${passed?'':'open'}><summary>${passed?'展開四選項逐項解析與易錯盲點':'收合四選項逐項解析與易錯盲點'}</summary><div class="mc-exp-options">${formatStudyRichHtml(parsed.optionsBreakdown)}</div></details>`:''}
     <p class="muted">詳解為學習輔助；選擇題答案以考選部公告及更正答案為準。法規題請以該考試年度有效法規為準。</p>
   </div>`;
 }
@@ -1488,46 +1467,9 @@ function renderQuestion(){
     bindEssayModelEvents(q);
     syncEssaySpeechUI(false);
     if($('#essayMarkListenedBtn'))$('#essayMarkListenedBtn').onclick=()=>toggleEssayListenedManual(q);
-    if($('#essaySpeechPlay'))$('#essaySpeechPlay').onclick=()=>{
-      if(state.essaySpeech.status==='playing'&&state.essaySpeech.questionId===q.id)pauseEssaySpeech();
-      else if(state.essaySpeech.status==='paused'&&state.essaySpeech.questionId===q.id)resumeEssaySpeech(q);
-      else startEssaySpeech(q);
-    };
-    if($('#essaySpeechPause'))$('#essaySpeechPause').onclick=()=>{
-      if(state.essaySpeech.status==='playing')pauseEssaySpeech();
-      else if(state.essaySpeech.status==='paused')resumeEssaySpeech(q);
-    };
-    if($('#essaySpeechStop'))$('#essaySpeechStop').onclick=()=>stopEssaySpeech();
-    if($('#essayUseTtsFallback'))$('#essayUseTtsFallback').onclick=()=>startTtsEssaySpeech(q,'已切換為內建語音朗讀本題');
-    document.querySelectorAll('[data-speech-rate]').forEach(btn=>btn.onclick=()=>setEssaySpeechRate(Number(btn.dataset.speechRate),q));
     if($('#essayVoiceSelect')){
       populateEssayVoiceSelect();
       $('#essayVoiceSelect').onchange=e=>setEssaySpeechVoice(e.target.value,q);
-    }
-    if($('#essayCommuteToggle'))$('#essayCommuteToggle').onchange=e=>{state.essaySpeech.continuous=Boolean(e.target.checked);savePreferredAutoNext(state.essaySpeech.continuous)};
-    if($('#essayAudioSeekBack'))$('#essayAudioSeekBack').onclick=()=>seekLectureAudioBy(-15);
-    if($('#essayAudioSeekFwd'))$('#essayAudioSeekFwd').onclick=()=>seekLectureAudioBy(15);
-    if($('#essayAudioSeek')){
-      const seekEl=$('#essayAudioSeek');
-      seekEl.oninput=()=>{
-        const sp=state.essaySpeech;
-        if(sp.mode!=='mp3'||!sp.duration)return;
-        sp.seeking=true;
-        const previewSec=(Number(seekEl.value)/1000)*sp.duration;
-        if($('#essayAudioCurrent'))$('#essayAudioCurrent').textContent=formatAudioTimeText(previewSec);
-      };
-      seekEl.onchange=()=>{
-        const sp=state.essaySpeech;
-        sp.seeking=false;
-        if(sp.mode!=='mp3'||!lectureAudioEl||!sp.duration)return;
-        const targetSec=(Number(seekEl.value)/1000)*sp.duration;
-        try{lectureAudioEl.currentTime=targetSec}catch(_){}
-        sp.currentTime=targetSec;
-        flushEssayAudioProgress(false);
-        syncEssayAudioProgressUI();
-        syncEssayMiniPlayerUI();
-        updateMediaSessionPositionState();
-      };
     }
     if($('#toggleBlindMode'))$('#toggleBlindMode').onclick=()=>{
       state.essayBlindMode=!state.essayBlindMode;
@@ -1536,12 +1478,12 @@ function renderQuestion(){
       if(btn){
         btn.classList.toggle('is-active',state.essayBlindMode);
         btn.setAttribute('aria-pressed',String(state.essayBlindMode));
-        btn.textContent=state.essayBlindMode?'🧠 盲測模式：開啟':'🧠 盲測練習模式';
+        btn.textContent=state.essayBlindMode?'🧠 盲測中':'🧠 盲測';
       }
       if(body){
         if(state.essayBlindMode&&body.classList.contains('collapsed')){
           body.classList.remove('collapsed');
-          if(toggleBtn){toggleBtn.setAttribute('aria-expanded','true');toggleBtn.textContent='收合擬答'}
+          if(toggleBtn){toggleBtn.setAttribute('aria-expanded','true');toggleBtn.textContent='收合'}
         }
         body.innerHTML=renderEssayModelInnerHtml(q);
         bindEssayModelEvents(q);
@@ -1735,24 +1677,37 @@ window.addEventListener('pagehide',event=>{
 window.addEventListener('beforeunload',()=>{flushEssayAudioProgress(false);stopEssaySpeech()});
 tabs.onclick=e=>{const b=e.target.closest('[data-tab]');if(b)root(b.dataset.tab)};
 if($('#essayMiniPlayer')){
-  $('#essayMiniPlayer').onclick=e=>{
+  const dockEl=$('#essayMiniPlayer');
+  dockEl.onclick=e=>{
+    const rateBtn=e.target.closest('[data-speech-rate]');
+    if(rateBtn&&!rateBtn.disabled){
+      const cur=state.currentList[state.currentIndex];
+      if(cur&&cur.type==='essay')setEssaySpeechRate(Number(rateBtn.dataset.speechRate),cur);
+      return;
+    }
     const btn=e.target.closest('[data-mini-action]');
     if(!btn||btn.disabled)return;
     const action=btn.dataset.miniAction;
+    if(action==='collapse'){
+      const collapsed=dockEl.classList.toggle('is-collapsed');
+      btn.setAttribute('aria-expanded',String(!collapsed));
+      return;
+    }
     const cur=state.currentList[state.currentIndex];
     if(!cur||cur.type!=='essay')return;
-    if(action==='top'){window.scrollTo({top:0,behavior:'smooth'});return}
     if(action==='back15'){seekLectureAudioBy(-15);return}
     if(action==='fwd15'){seekLectureAudioBy(15);return}
+    if(action==='stop'){stopEssaySpeech();return}
+    if(action==='fallback'){startTtsEssaySpeech(cur,'已切換為內建語音朗讀本題');return}
+    if(action==='pause'){
+      if(state.essaySpeech.status==='playing')pauseEssaySpeech();
+      else if(state.essaySpeech.status==='paused')resumeEssaySpeech(cur);
+      return;
+    }
     if(action==='toggle'){
       if(state.essaySpeech.status==='playing'&&state.essaySpeech.questionId===cur.id)pauseEssaySpeech();
       else if(state.essaySpeech.status==='paused'&&state.essaySpeech.questionId===cur.id)resumeEssaySpeech(cur);
       else startEssaySpeech(cur);
-      return;
-    }
-    if(action==='rate'){
-      const nextRate=window.essayStudyTools?.nextSpeechRate?window.essayStudyTools.nextSpeechRate(state.essaySpeech.rate):(SPEECH_RATES[(SPEECH_RATES.indexOf(state.essaySpeech.rate)+1)%SPEECH_RATES.length]||1);
-      setEssaySpeechRate(nextRate,cur);
       return;
     }
     if(action==='next'){
@@ -1763,6 +1718,35 @@ if($('#essayMiniPlayer')){
       }
     }
   };
+  dockEl.addEventListener('input',e=>{
+    if(e.target?.id!=='essayAudioSeek')return;
+    const sp=state.essaySpeech;
+    if(sp.mode!=='mp3'||!sp.duration)return;
+    sp.seeking=true;
+    const val=Number(e.target.value);
+    const previewSec=(val/1000)*sp.duration;
+    e.target.style.setProperty('--seek-pct',`${(val/10).toFixed(1)}%`);
+    if($('#essayAudioCurrent'))$('#essayAudioCurrent').textContent=formatAudioTimeText(previewSec);
+  });
+  dockEl.addEventListener('change',e=>{
+    if(e.target?.id==='essayCommuteToggle'){
+      state.essaySpeech.continuous=Boolean(e.target.checked);
+      savePreferredAutoNext(state.essaySpeech.continuous);
+      e.target.closest('.commute-pill')?.classList.toggle('is-on',state.essaySpeech.continuous);
+      return;
+    }
+    if(e.target?.id==='essayAudioSeek'){
+      const sp=state.essaySpeech;
+      sp.seeking=false;
+      if(sp.mode!=='mp3'||!lectureAudioEl||!sp.duration)return;
+      const targetSec=(Number(e.target.value)/1000)*sp.duration;
+      try{lectureAudioEl.currentTime=targetSec}catch(_){}
+      sp.currentTime=targetSec;
+      flushEssayAudioProgress(false);
+      syncEssayAudioProgressUI();
+      updateMediaSessionPositionState();
+    }
+  });
 }
 if($('#closeSafariInstall')){
   $('#closeSafariInstall').onclick=()=>{
@@ -1788,7 +1772,7 @@ if('serviceWorker'in navigator){
 if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!isSafariInstallDismissed()){setTimeout(()=>{safariInstallEligible=true;syncSafariInstallBanner()},1200)}
 async function loadQuestions(attempt=1){
   try {
-    const response=await fetch('./questions.json?v=39',{cache:'no-store'});
+    const response=await fetch('./questions.json?v=40',{cache:'no-store'});
     if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))throw new Error('Invalid question data');
     const questions=await response.json();
     if(!Array.isArray(questions)||questions.length<2000)throw new Error('Incomplete question data');
@@ -1801,7 +1785,7 @@ async function loadQuestions(attempt=1){
 }
 async function loadEssayAudioManifest(){
   try{
-    const response=await fetch('./essay-audio-manifest.json?v=39',{cache:'no-store'});
+    const response=await fetch('./essay-audio-manifest.json?v=40',{cache:'no-store'});
     if(!response.ok)return;
     const data=await response.json();
     if(data&&typeof data==='object'&&data.items&&typeof data.items==='object'){

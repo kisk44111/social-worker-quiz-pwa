@@ -351,4 +351,14 @@ test('v36 MC pedagogy helpers parse 5-part explanation and highlight reverse cue
   const highlighted = tools.highlightNegativePromptHtml('下列何者不正確？以下何者非屬保護性業務？');
   assert.ok(highlighted.includes('<mark class="prompt-neg-cue">下列何者不正確</mark>'));
   assert.ok(highlighted.includes('<mark class="prompt-neg-cue">非屬</mark>'));
+
+  const legalHtml = tools.highlightLegalAndTheoryTermsHtml(
+    '依《社會救助法》第 5 條之 1 與第 12 條第 1 項，運用優勢觀點及生態系統理論評估，且 &lt;script&gt; 不應逃逸。'
+  );
+  assert.ok(legalHtml.includes('<span class="law-chip">《社會救助法》第 5 條之 1</span>'));
+  assert.ok(legalHtml.includes('<span class="law-chip">第 12 條第 1 項</span>'));
+  assert.ok(legalHtml.includes('<span class="law-chip is-theory">優勢觀點</span>'));
+  assert.ok(legalHtml.includes('<span class="law-chip is-theory">生態系統理論</span>'));
+  assert.ok(legalHtml.includes('&lt;script&gt;'));
+  assert.ok(!legalHtml.includes('<script>'));
 });
