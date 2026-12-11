@@ -15,11 +15,19 @@
   .option:not(:disabled):hover{background:#eeecf8;color:#24212e;border-color:#8177c5;box-shadow:0 5px 16px #5146a518}
   .option:not(:disabled):hover>span:last-child{color:#24212e}
 }
-@media(min-width:1000px) and (prefers-color-scheme:dark){
-  .option>span:last-child{color:#f2f0f7}
-  .option:not(:disabled):hover{background:#302c3b;color:#fff;border-color:#8d83d1;box-shadow:0 5px 18px #0005}
-  .option:not(:disabled):hover>span:last-child{color:#fff}
-  .option:not(:disabled):hover .letter{background:#5d5682;color:#fff}
-  .option.selected,.option.selected:hover{background:#373249;border-color:#9a90df}
-  .option.selected>span:last-child,.option.selected:hover>span:last-child{color:#fff}
+@media (min-width:1000px) and (prefers-color-scheme:dark){
+  :where(html:not([data-theme="light"])) .option>span:last-child{color:#f2f0f7}
+  :where(html:not([data-theme="light"])) .option:not(:disabled):hover{background:#302c3b;color:#fff;border-color:#8d83d1;box-shadow:0 5px 18px #0005}
+  :where(html:not([data-theme="light"])) .option:not(:disabled):hover>span:last-child{color:#fff}
+  :where(html:not([data-theme="light"])) .option:not(:disabled):hover .letter{background:#5d5682;color:#fff}
+  :where(html:not([data-theme="light"])) .option.selected,:where(html:not([data-theme="light"])) .option.selected:hover{background:#373249;border-color:#9a90df}
+  :where(html:not([data-theme="light"])) .option.selected>span:last-child,:where(html:not([data-theme="light"])) .option.selected:hover>span:last-child{color:#fff}
+}
+@media (min-width:1000px){
+  :where(html[data-theme="dark"]) .option>span:last-child{color:#f2f0f7}
+  :where(html[data-theme="dark"]) .option:not(:disabled):hover{background:#302c3b;color:#fff;border-color:#8d83d1;box-shadow:0 5px 18px #0005}
+  :where(html[data-theme="dark"]) .option:not(:disabled):hover>span:last-child{color:#fff}
+  :where(html[data-theme="dark"]) .option:not(:disabled):hover .letter{background:#5d5682;color:#fff}
+  :where(html[data-theme="dark"]) .option.selected,:where(html[data-theme="dark"]) .option.selected:hover{background:#373249;border-color:#9a90df}
+  :where(html[data-theme="dark"]) .option.selected>span:last-child,:where(html[data-theme="dark"]) .option.selected:hover>span:last-child{color:#fff}
 }

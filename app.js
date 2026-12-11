@@ -5,6 +5,52 @@ const ESSAY_AUTO_NEXT_PREF_KEY = 'swq_essay_auto_next';
 const ESSAY_SPEECH_RATE_PREF_KEY = 'swq_essay_speech_rate';
 const ESSAY_AUDIO_PROGRESS_KEY = 'swq_essay_audio_progress_v1';
 const SAFARI_INSTALL_DISMISSED_KEY = 'swq_hide_safari_install';
+const THEME_PREF_KEY = 'swq_theme_pref';
+function loadPreferredTheme(){try{const v=localStorage.getItem(THEME_PREF_KEY);return(v==='light'||v==='dark')?v:''}catch(_){return ''}}
+function savePreferredTheme(theme){try{if(theme==='light'||theme==='dark')localStorage.setItem(THEME_PREF_KEY,theme);else localStorage.removeItem(THEME_PREF_KEY)}catch(_){}}
+function getEffectiveTheme(){const pref=loadPreferredTheme();if(pref)return pref;return window.matchMedia?.('(prefers-color-scheme: dark)').matches?'dark':'light'}
+function syncThemeToggleUI(theme){
+  const btn=$('#themeToggle');
+  const isDark=theme==='dark';
+  const meta=$('#themeColorOverride');
+  if(meta)meta.setAttribute('content',isDark?'#0F1117':'#F8F6F1');
+  if(!btn)return;
+  const sunSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
+  const moonSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+  btn.innerHTML=isDark?`${sunSvg}<span>亮色</span>`:`${moonSvg}<span>暗色</span>`;
+  const nextLabel=isDark?'切換為亮色模式':'切換為暗色模式';
+  btn.setAttribute('aria-label',nextLabel);
+  btn.setAttribute('title',nextLabel);
+  btn.setAttribute('aria-pressed',String(isDark));
+}
+function applyTheme(theme,persist=true){
+  const next=theme==='dark'?'dark':'light';
+  document.documentElement.dataset.theme=next;
+  document.documentElement.style.colorScheme=next;
+  if(persist)savePreferredTheme(next);
+  syncThemeToggleUI(next);
+}
+function initThemeToggle(){
+  const saved=loadPreferredTheme();
+  if(saved){
+    document.documentElement.dataset.theme=saved;
+    document.documentElement.style.colorScheme=saved;
+  }
+  syncThemeToggleUI(getEffectiveTheme());
+  const btn=$('#themeToggle');
+  if(btn){
+    btn.onclick=()=>{
+      const next=getEffectiveTheme()==='dark'?'light':'dark';
+      applyTheme(next,true);
+    };
+  }
+  const mq=window.matchMedia?.('(prefers-color-scheme: dark)');
+  if(mq?.addEventListener){
+    mq.addEventListener('change',()=>{
+      if(!loadPreferredTheme())syncThemeToggleUI(getEffectiveTheme());
+    });
+  }
+}
 function loadPreferredVoiceName(){try{return localStorage.getItem(SPEECH_VOICE_PREF_KEY)||''}catch(_){return ''}}
 function savePreferredVoiceName(name){try{if(name)localStorage.setItem(SPEECH_VOICE_PREF_KEY,name);else localStorage.removeItem(SPEECH_VOICE_PREF_KEY)}catch(_){}}
 function loadPreferredAutoNext(){try{const v=localStorage.getItem(ESSAY_AUTO_NEXT_PREF_KEY);return v===null?true:v==='1'}catch(_){return true}}
@@ -1802,4 +1848,5 @@ async function bootstrap(){
   loadEssayAudioManifest();
   loadQuestions();
 }
+initThemeToggle();
 bootstrap();

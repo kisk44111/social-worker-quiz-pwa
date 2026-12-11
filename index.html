@@ -6,6 +6,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#F8F6F1" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0F1117" media="(prefers-color-scheme: dark)">
+  <meta id="themeColorOverride" name="theme-color" content="#F8F6F1">
+  <script>(function(){try{var t=localStorage.getItem('swq_theme_pref');var dark=t==='dark'||(t!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;}var m=document.getElementById('themeColorOverride');if(m)m.setAttribute('content',dark?'#0F1117':'#F8F6F1');}catch(e){}})();</script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="社工師題庫">
@@ -16,22 +18,25 @@
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="styles.css?build=9">
-  <link rel="stylesheet" href="theme.css?build=9">
-  <link rel="stylesheet" href="desktop.css?build=9">
-  <link rel="stylesheet" href="readability.css?build=36">
+  <link rel="stylesheet" href="theme.css?build=41">
+  <link rel="stylesheet" href="desktop.css?build=41">
+  <link rel="stylesheet" href="readability.css?build=41">
   <link rel="stylesheet" href="knowledge-base.css?build=1">
   <link rel="stylesheet" href="exam-cram-guides.css?build=1">
-  <link rel="stylesheet" href="historical-theory-dossiers.css?build=1">
-  <link rel="stylesheet" href="knowledge-readability-fix.css?build=2">
-  <link rel="stylesheet" href="design-system.css?build=40">
+  <link rel="stylesheet" href="historical-theory-dossiers.css?build=41">
+  <link rel="stylesheet" href="knowledge-readability-fix.css?build=41">
+  <link rel="stylesheet" href="design-system.css?build=41">
   <title>社工師題庫</title>
 </head>
 <body>
   <header class="topbar">
     <button id="back" class="icon-btn hidden" aria-label="返回">‹</button>
     <h1 id="title">社工師題庫</h1>
-    <button id="install" class="install hidden">安裝</button>
-    <button id="update" class="install hidden">更新</button>
+    <div class="topbar-actions">
+      <button id="install" class="install hidden">安裝</button>
+      <button id="update" class="install hidden">更新</button>
+      <button id="themeToggle" type="button" class="theme-toggle-btn" aria-label="切換亮／暗色模式" title="切換亮／暗色模式" aria-pressed="false"></button>
+    </div>
     <div id="studyTopProgress" class="topbar-progress hidden" aria-hidden="true"><i></i></div>
   </header>
   <main id="app"><div class="loading">正在載入 2,560 題題庫⋯</div></main>
@@ -60,6 +65,6 @@
   <script src="theory-gap-additions.js?build=1" defer></script>
   <script src="theory-third-round.js?build=1" defer></script>
   <script src="essay-study-tools.js?build=40" defer></script>
-  <script src="app.js?build=40" defer></script>
+  <script src="app.js?build=41" defer></script>
 </body>
 </html>

@@ -1,21 +1,40 @@
 :root{color-scheme:light dark}.search-wrap>span{display:none}
-@media(prefers-color-scheme:dark){
-  :root{color:#f2f0f7;background:#111016;--indigo:#a9a0ff;--line:#3b3845}
-  body{background:#111016;color:#f2f0f7}
-  .topbar,.tabs{background:rgba(24,22,31,.94);border-color:#3b3845}
-  .card,.row,.answer-box,.search{background:#1d1b24;border-color:#3b3845;color:#f2f0f7;box-shadow:0 2px 8px #0004}
-  .row p,.meta,.muted,.subject-count,.section-title{color:#b8b3c2}
-  .tabs button{color:#aaa5b2}.tabs button.active,.badge{color:#b9b1ff}
-  .option .letter{background:#36323f;color:#f2f0f7}
-  .option.selected .letter{background:#514a82}
-  .option.correct{background:#15301c;border-color:#4c8d5a}
-  .option.correct .letter{background:#285c34}
-  .option.incorrect{background:#351a1d;border-color:#96545b}
-  .option.incorrect .letter{background:#71343b}
-  .answer-box{background:#27233d;border-color:#504a73}
-  .answer-box h3{color:#c3bcff}.good{color:#78d28b}.bad{color:#ff9299}
-  .primary{background:#7167d8;color:white}.hero{background:linear-gradient(135deg,#38306f,#554b94)}
-  .offline{background:#ebe8f3;color:#1a1720}
-  .question-panel,.progress-card{background:#1d1b24;border-color:#3b3845}.question-context span,.question-number,.quick-icon{background:#2b2835}.progress-track{background:#36323f}.subject-hero{background:linear-gradient(135deg,#38306f,#554b94)}
-  @media(min-width:1000px){body{background:linear-gradient(135deg,#121117,#17151e)}.topbar{background:rgba(17,16,22,.88)}.tabs{background:rgba(24,22,31,.96)}.quick-card.primary-quick{background:linear-gradient(135deg,#201e2a,#28243e)}.option:not(:disabled):hover{background:#292631;border-color:#7167a9}}
+@media (prefers-color-scheme:dark){
+  :where(html:not([data-theme="light"])){color:#f2f0f7;background:#111016;--indigo:#a9a0ff;--line:#3b3845}
+  :where(html:not([data-theme="light"])) body{background:#111016;color:#f2f0f7}
+  :where(html:not([data-theme="light"])) .topbar,:where(html:not([data-theme="light"])) .tabs{background:rgba(24,22,31,.94);border-color:#3b3845}
+  :where(html:not([data-theme="light"])) .card,:where(html:not([data-theme="light"])) .row,:where(html:not([data-theme="light"])) .answer-box,:where(html:not([data-theme="light"])) .search{background:#1d1b24;border-color:#3b3845;color:#f2f0f7;box-shadow:0 2px 8px #0004}
+  :where(html:not([data-theme="light"])) .row p,:where(html:not([data-theme="light"])) .meta,:where(html:not([data-theme="light"])) .muted,:where(html:not([data-theme="light"])) .subject-count,:where(html:not([data-theme="light"])) .section-title{color:#b8b3c2}
+  :where(html:not([data-theme="light"])) .tabs button{color:#aaa5b2}:where(html:not([data-theme="light"])) .tabs button.active,:where(html:not([data-theme="light"])) .badge{color:#b9b1ff}
+  :where(html:not([data-theme="light"])) .option .letter{background:#36323f;color:#f2f0f7}
+  :where(html:not([data-theme="light"])) .option.selected .letter{background:#514a82}
+  :where(html:not([data-theme="light"])) .option.correct{background:#15301c;border-color:#4c8d5a}
+  :where(html:not([data-theme="light"])) .option.correct .letter{background:#285c34}
+  :where(html:not([data-theme="light"])) .option.incorrect{background:#351a1d;border-color:#96545b}
+  :where(html:not([data-theme="light"])) .option.incorrect .letter{background:#71343b}
+  :where(html:not([data-theme="light"])) .answer-box{background:#27233d;border-color:#504a73}
+  :where(html:not([data-theme="light"])) .answer-box h3{color:#c3bcff}:where(html:not([data-theme="light"])) .good{color:#78d28b}:where(html:not([data-theme="light"])) .bad{color:#ff9299}
+  :where(html:not([data-theme="light"])) .primary{background:#7167d8;color:white}:where(html:not([data-theme="light"])) .hero{background:linear-gradient(135deg,#38306f,#554b94)}
+  :where(html:not([data-theme="light"])) .offline{background:#ebe8f3;color:#1a1720}
+  :where(html:not([data-theme="light"])) .question-panel,:where(html:not([data-theme="light"])) .progress-card{background:#1d1b24;border-color:#3b3845}:where(html:not([data-theme="light"])) .question-context span,:where(html:not([data-theme="light"])) .question-number,:where(html:not([data-theme="light"])) .quick-icon{background:#2b2835}:where(html:not([data-theme="light"])) .progress-track{background:#36323f}:where(html:not([data-theme="light"])) .subject-hero{background:linear-gradient(135deg,#38306f,#554b94)}
+  @media(min-width:1000px){:where(html:not([data-theme="light"])) body{background:linear-gradient(135deg,#121117,#17151e)}:where(html:not([data-theme="light"])) .topbar{background:rgba(17,16,22,.88)}:where(html:not([data-theme="light"])) .tabs{background:rgba(24,22,31,.96)}:where(html:not([data-theme="light"])) .quick-card.primary-quick{background:linear-gradient(135deg,#201e2a,#28243e)}:where(html:not([data-theme="light"])) .option:not(:disabled):hover{background:#292631;border-color:#7167a9}}
 }
+
+  :where(html[data-theme="dark"]){color:#f2f0f7;background:#111016;--indigo:#a9a0ff;--line:#3b3845}
+  :where(html[data-theme="dark"]) body{background:#111016;color:#f2f0f7}
+  :where(html[data-theme="dark"]) .topbar,:where(html[data-theme="dark"]) .tabs{background:rgba(24,22,31,.94);border-color:#3b3845}
+  :where(html[data-theme="dark"]) .card,:where(html[data-theme="dark"]) .row,:where(html[data-theme="dark"]) .answer-box,:where(html[data-theme="dark"]) .search{background:#1d1b24;border-color:#3b3845;color:#f2f0f7;box-shadow:0 2px 8px #0004}
+  :where(html[data-theme="dark"]) .row p,:where(html[data-theme="dark"]) .meta,:where(html[data-theme="dark"]) .muted,:where(html[data-theme="dark"]) .subject-count,:where(html[data-theme="dark"]) .section-title{color:#b8b3c2}
+  :where(html[data-theme="dark"]) .tabs button{color:#aaa5b2}:where(html[data-theme="dark"]) .tabs button.active,:where(html[data-theme="dark"]) .badge{color:#b9b1ff}
+  :where(html[data-theme="dark"]) .option .letter{background:#36323f;color:#f2f0f7}
+  :where(html[data-theme="dark"]) .option.selected .letter{background:#514a82}
+  :where(html[data-theme="dark"]) .option.correct{background:#15301c;border-color:#4c8d5a}
+  :where(html[data-theme="dark"]) .option.correct .letter{background:#285c34}
+  :where(html[data-theme="dark"]) .option.incorrect{background:#351a1d;border-color:#96545b}
+  :where(html[data-theme="dark"]) .option.incorrect .letter{background:#71343b}
+  :where(html[data-theme="dark"]) .answer-box{background:#27233d;border-color:#504a73}
+  :where(html[data-theme="dark"]) .answer-box h3{color:#c3bcff}:where(html[data-theme="dark"]) .good{color:#78d28b}:where(html[data-theme="dark"]) .bad{color:#ff9299}
+  :where(html[data-theme="dark"]) .primary{background:#7167d8;color:white}:where(html[data-theme="dark"]) .hero{background:linear-gradient(135deg,#38306f,#554b94)}
+  :where(html[data-theme="dark"]) .offline{background:#ebe8f3;color:#1a1720}
+  :where(html[data-theme="dark"]) .question-panel,:where(html[data-theme="dark"]) .progress-card{background:#1d1b24;border-color:#3b3845}:where(html[data-theme="dark"]) .question-context span,:where(html[data-theme="dark"]) .question-number,:where(html[data-theme="dark"]) .quick-icon{background:#2b2835}:where(html[data-theme="dark"]) .progress-track{background:#36323f}:where(html[data-theme="dark"]) .subject-hero{background:linear-gradient(135deg,#38306f,#554b94)}
+  @media(min-width:1000px){:where(html[data-theme="dark"]) body{background:linear-gradient(135deg,#121117,#17151e)}:where(html[data-theme="dark"]) .topbar{background:rgba(17,16,22,.88)}:where(html[data-theme="dark"]) .tabs{background:rgba(24,22,31,.96)}:where(html[data-theme="dark"]) .quick-card.primary-quick{background:linear-gradient(135deg,#201e2a,#28243e)}:where(html[data-theme="dark"]) .option:not(:disabled):hover{background:#292631;border-color:#7167a9}}
