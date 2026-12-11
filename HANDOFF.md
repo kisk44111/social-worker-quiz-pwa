@@ -11,7 +11,7 @@
 
 ### Git 快照
 
-- 遠端與本地正式分支：`main` 已與 `origin/main` 完全同步，涵蓋全題庫 **2,400 / 2,400 題（100%）選擇題 5 段結構化專業詳解**、**160 / 160 題（100%）申論結構化擬答與台灣名師有聲課 MP3**、全庫 2,560 題 PDF 句中異常硬斷行智慧清洗與測試守門，及 PWA `v38`。
+- 遠端與本地正式分支：`main` 已與 `origin/main` 完全同步，涵蓋全題庫 **2,400 / 2,400 題（100%）選擇題 5 段結構化專業詳解**、**160 / 160 題（100%）申論結構化擬答與台灣名師有聲課 MP3**、全庫 2,560 題 PDF 斷行清洗，以及依據 Google Stitch Skills（`design-md` / `enhance-prompt` / `taste-design`）建立之 **Warm Editorial Study UI** 設計系統（`DESIGN.md` ＋ `design-system.css`）與 PWA `v39`。
 - GitHub Pages 使用 **legacy Pages**，來源是 `main` 分支根目錄 `/`，不是 Actions artifact，也不是 `gh-pages` 分支。
 - 近期核心里程碑（皆已合併並部署至 `origin/main`）：
   - `fa42f18`：`data-store.js` 補齊進階欄位驗證與確定性無損備份合併，新增 4 組測試並升級 PWA 至 `v27`。
@@ -27,7 +27,8 @@
   - `339df02`（`v35`）：透過無頭 Playwright WebKit（模擬 iPhone 15 Pro）＋ Chromium 真實點擊 E2E 實測抓出 iOS Safari 拒播根因；建立同源靜態音檔託管庫 `swq-audio-1`（01–03 科 72 支）與 `swq-audio-2`（04–07 科 88 支）直接提供同源 `Content-Type: audio/mpeg`＋`HTTP 206 Range` 串流，同時保留 `releaseUrl` 與 `fileId` 備援。
   - `876a747`（`v36`）：四代理視角全面深度優化——新增申論音訊斷點續播與語速持久化、申論清單收聽篩選與連播未聽、單手浮動底部 Mini Player、申論首屏瘦身、iOS Safari `pagehide` 與 `defaultPlaybackRate` 修復、選擇題反面題幹強調、詳解分層摺疊、底部操作列、可關閉暗色 `#safariInstall`、44px 行動觸控、WCAG AA 對比度與 A11y 補強。
   - `6e0b994`（`v37`）：透過 5 科專業考科代理＋1 位 QA 守門員代理交叉查證全國法規資料庫，補齊 `2026 第 2 次`（115 年第 2 次專技社工師）5 科共 200 題選擇題 5 段結構化專業詳解（全庫佔位文字歸零、2,400 / 2,400 題全面支援分層詳解卡片）。
-  - **`v38`（本次更新）**：新增 `tools/normalize_line_breaks.py` 智慧語意斷行清洗工具並修復全庫 `questions.json`（2,560 題中共修復 1,041 題、合計 2,006 處考選部 PDF 轉檔造成之句中異常硬斷行，涵蓋題幹 921 題／選項 154 題／詳解 152 題，完整保留段落空行、條列、方程式、實驗設計圖與「起・承・轉・合」結構）；同步於 `tests/test_questions_validation.py` 加入自動化異常硬斷行守門測試，並升級 PWA 快取至 `v38`（`questions.json?v=38`）。
+  - `2c8d066`（`v38`）：新增 `tools/normalize_line_breaks.py` 智慧語意斷行清洗工具，修復全庫 1,041 題共 2,006 處考選部 PDF 轉檔異常句中硬斷行，並於 `tests/test_questions_validation.py` 加入自動化守門測試。
+  - **`v39`（本次更新）**：運用 Stitch Design Skills（`design-md`、`enhance-prompt`、`taste-design`）建立專案根目錄 `DESIGN.md` 與語意樣式層 `design-system.css?build=39`，全面落地「Warm Editorial Study UI」亮／暗雙模式色票（護眼暖紙白 `#F5F1E8` × 沉穩學術靛藍 `#34427A` × 鼠尾草綠 `#276356`；深炭灰 `#14161A` × 夜岩卡片 `#1C1F25` × 柔白 `#EEECE6`）、頂部 3px 學習進度條 `#studyTopProgress`、觸感強化選擇題選項與分層詳解卡片、以及 Apple Podcasts / Spotify 風格申論名師有聲課播放面板與 iOS Switch 自動連播開關；同步升級 PWA 快取至 `v39` 並通過亮／暗雙模式＋iPhone／桌面雙視口無頭瀏覽器截圖與功能 E2E 驗收。
 - 每次新開發前請先確認 `git fetch origin`、`git status --short --branch` 乾淨且對齊 `origin/main`。
 
 ### 不可破壞的資料原則

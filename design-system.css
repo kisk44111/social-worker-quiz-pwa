@@ -1,0 +1,1049 @@
+/* ==========================================================================
+   Warm Editorial Study UI — Semantic Design System (build 39)
+   Single Source of Truth: DESIGN.md
+   Light: Warm Paper (#F5F1E8) + Scholar Indigo (#34427A) + Muted Sage (#276356)
+   Dark : Deep Charcoal (#14161A) + Elevated Slate (#1C1F25) + Soft Alabaster (#EEECE6)
+   ========================================================================== */
+
+:root {
+  /* Semantic Palette — Light Mode (Warm Paper Editorial) */
+  --ds-bg: #f5f1e8;
+  --ds-bg-subtle: #efeae0;
+  --ds-surface: #fcfbf7;
+  --ds-surface-muted: #ede8dc;
+  --ds-surface-glass: rgba(245, 241, 232, 0.9);
+  --ds-surface-glass-strong: rgba(252, 251, 247, 0.96);
+  --ds-border: #dfd9cb;
+  --ds-border-strong: #cbc2b0;
+  --ds-text: #1f2024;
+  --ds-text-soft: #56534c;
+  --ds-primary: #34427a;
+  --ds-primary-hover: #283463;
+  --ds-primary-soft: #eaeff9;
+  --ds-primary-border: #bcc8e8;
+  --ds-primary-ink: #2c396b;
+  --ds-accent: #276356;
+  --ds-accent-hover: #1e5045;
+  --ds-accent-soft: #e3f1ec;
+  --ds-accent-border: #a7d1c3;
+  --ds-accent-ink: #1b4d42;
+  --ds-warn: #8a5311;
+  --ds-warn-soft: #fbf0dd;
+  --ds-warn-border: #e2c28d;
+  --ds-warn-ink: #73420a;
+  --ds-danger: #a12e2e;
+  --ds-danger-soft: #fbe7e5;
+  --ds-danger-border: #e3a7a4;
+  --ds-danger-ink: #8c2323;
+  --ds-star: #916908;
+  --ds-shadow-sm: 0 2px 10px rgba(42, 36, 24, 0.05);
+  --ds-shadow-md: 0 8px 26px rgba(42, 36, 24, 0.08);
+  --ds-shadow-float: 0 12px 32px rgba(34, 30, 22, 0.16);
+  --ds-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Bridge legacy variables to semantic tokens */
+  --indigo: var(--ds-primary);
+  --line: var(--ds-border);
+  --surface: var(--ds-surface);
+  --surface-raised: var(--ds-surface);
+  --soft: var(--ds-surface-muted);
+  --text: var(--ds-text);
+  --text-soft: var(--ds-text-soft);
+  --muted: var(--ds-text-soft);
+  --nav-bg: var(--ds-surface-glass-strong);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Semantic Palette — Dark Mode (Deep Charcoal Editorial, zero pure #000) */
+    --ds-bg: #14161a;
+    --ds-bg-subtle: #181b20;
+    --ds-surface: #1c1f25;
+    --ds-surface-muted: #252932;
+    --ds-surface-glass: rgba(20, 22, 26, 0.92);
+    --ds-surface-glass-strong: rgba(28, 31, 37, 0.96);
+    --ds-border: #343946;
+    --ds-border-strong: #495062;
+    --ds-text: #eeece6;
+    --ds-text-soft: #b7b3aa;
+    --ds-primary: #445599;
+    --ds-primary-hover: #5266b5;
+    --ds-primary-soft: #252d44;
+    --ds-primary-border: #53659e;
+    --ds-primary-ink: #a8b9ff;
+    --ds-accent: #225d50;
+    --ds-accent-hover: #2a7162;
+    --ds-accent-soft: #1b3630;
+    --ds-accent-border: #3a7f70;
+    --ds-accent-ink: #76dec6;
+    --ds-warn: #8f5312;
+    --ds-warn-soft: #352716;
+    --ds-warn-border: #87602d;
+    --ds-warn-ink: #f6ce8e;
+    --ds-danger: #9e3d42;
+    --ds-danger-soft: #3b1f23;
+    --ds-danger-border: #8c484f;
+    --ds-danger-ink: #ffc4c7;
+    --ds-star: #e5b756;
+    --ds-shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.28);
+    --ds-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.36);
+    --ds-shadow-float: 0 14px 36px rgba(0, 0, 0, 0.55);
+
+    --indigo: var(--ds-primary-ink);
+    --line: var(--ds-border);
+    --surface: var(--ds-surface);
+    --surface-raised: var(--ds-surface);
+    --soft: var(--ds-surface-muted);
+    --text: var(--ds-text);
+    --text-soft: var(--ds-text-soft);
+    --muted: var(--ds-text-soft);
+    --nav-bg: var(--ds-surface-glass-strong);
+  }
+}
+
+/* Base Canvas & Typography */
+html,
+body {
+  background: var(--ds-bg);
+  color: var(--ds-text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Heiti TC", sans-serif;
+}
+
+body {
+  min-height: 100dvh;
+  background: linear-gradient(180deg, var(--ds-bg) 0%, var(--ds-bg-subtle) 100%);
+  transition: background-color 0.2s var(--ds-ease);
+}
+
+/* Top Navigation Bar + Hairline Study Progress */
+.topbar {
+  background: var(--ds-surface-glass);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border-bottom: 1px solid var(--ds-border);
+}
+
+.topbar h1 {
+  color: var(--ds-text);
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+
+.topbar .icon-btn {
+  color: var(--ds-primary-ink);
+  border-radius: 12px;
+  transition: background-color 0.16s var(--ds-ease), transform 0.14s var(--ds-ease);
+}
+
+.topbar .icon-btn:active {
+  transform: scale(0.94);
+}
+
+.topbar .install {
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--ds-primary);
+  color: #fcfbf7;
+  font-size: 13px;
+  font-weight: 750;
+  min-height: 36px;
+}
+
+.topbar-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  background: var(--ds-surface-muted);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.topbar-progress i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, var(--ds-primary), var(--ds-accent));
+  border-radius: 0 999px 999px 0;
+  transition: width 0.28s var(--ds-ease);
+}
+
+/* Bottom Tab Bar & Desktop Sidebar */
+.tabs {
+  background: var(--ds-surface-glass-strong);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border-color: var(--ds-border);
+}
+
+.tabs button {
+  color: var(--ds-text-soft);
+  transition: color 0.16s var(--ds-ease), background-color 0.16s var(--ds-ease), transform 0.14s var(--ds-ease);
+}
+
+.tabs button.active {
+  color: var(--ds-primary-ink);
+  font-weight: 800;
+}
+
+@media (max-width: 999px) {
+  .tabs {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .tabs button.active {
+    background: linear-gradient(to top, color-mix(in srgb, var(--ds-primary-ink) 12%, transparent), transparent 76%);
+  }
+}
+
+/* Cards, Surfaces & Elevation */
+.card,
+.row,
+.answer-box,
+.question-panel,
+.progress-card,
+.exam-switcher,
+.study-dashboard > div,
+.study-dashboard > button {
+  background: var(--ds-surface);
+  border-color: var(--ds-border);
+  color: var(--ds-text);
+  box-shadow: var(--ds-shadow-sm);
+}
+
+@media (prefers-color-scheme: dark) {
+  .card,
+  .row,
+  .answer-box,
+  .question-panel,
+  .progress-card,
+  .exam-switcher {
+    box-shadow: var(--ds-shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+}
+
+.row {
+  transition: transform 0.16s var(--ds-ease), border-color 0.16s var(--ds-ease), background-color 0.16s var(--ds-ease), box-shadow 0.16s var(--ds-ease);
+}
+
+.row:active:not(:disabled) {
+  transform: scale(0.992);
+}
+
+.primary {
+  background: var(--ds-primary);
+  color: #fcfbf7;
+  border-radius: 14px;
+  font-weight: 750;
+  letter-spacing: 0.01em;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--ds-primary) 26%, transparent);
+  transition: background-color 0.16s var(--ds-ease), transform 0.14s var(--ds-ease), opacity 0.16s ease;
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--ds-primary-hover);
+}
+
+.primary:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+/* Hero & Track Switcher — Calm Academic Palette */
+.hero,
+.subject-hero {
+  background: radial-gradient(circle at 92% 14%, rgba(188, 204, 240, 0.24), transparent 38%),
+    linear-gradient(135deg, #2b3766 0%, #3d4d8a 100%);
+  color: #f9f7f2;
+  box-shadow: var(--ds-shadow-md);
+}
+
+.hero.public,
+.subject-hero.public {
+  background: radial-gradient(circle at 92% 14%, rgba(167, 224, 208, 0.24), transparent 38%),
+    linear-gradient(135deg, #1d4e44 0%, #2b6f60 100%);
+  color: #f6fbf9;
+}
+
+.exam-choice {
+  border-radius: 16px;
+  background: var(--ds-surface);
+  border-color: var(--ds-border);
+}
+
+.exam-choice-icon {
+  background: var(--ds-primary-soft);
+  color: var(--ds-primary-ink);
+}
+
+.exam-choice.public .exam-choice-icon {
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent-ink);
+}
+
+.exam-choice.active {
+  border: 2px solid var(--ds-primary-ink);
+  background: var(--ds-primary-soft);
+  box-shadow: none;
+}
+
+.exam-choice.public.active {
+  border-color: var(--ds-accent-ink);
+  background: var(--ds-accent-soft);
+}
+
+.exam-choice.active i {
+  color: var(--ds-primary-ink);
+}
+
+.exam-choice.public.active i {
+  color: var(--ds-accent-ink);
+}
+
+.quick-card.primary-quick {
+  background: linear-gradient(135deg, var(--ds-surface) 0%, var(--ds-primary-soft) 100%);
+  border-color: var(--ds-primary-border);
+}
+
+.quick-card.primary-quick .quick-icon {
+  background: var(--ds-primary);
+  color: #fcfbf7;
+}
+
+.quick-icon {
+  background: var(--ds-surface-muted);
+  color: var(--ds-primary-ink);
+}
+
+.track-chip,
+.question-context .track-chip {
+  background: var(--ds-primary-soft);
+  color: var(--ds-primary-ink);
+  border: 1px solid var(--ds-primary-border);
+}
+
+.track-chip.public,
+.question-context .track-chip.public {
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent-ink);
+  border: 1px solid var(--ds-accent-border);
+}
+
+.question-context span {
+  background: var(--ds-surface-muted);
+  color: var(--ds-text-soft);
+  border: 1px solid var(--ds-border);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-weight: 650;
+}
+
+.star {
+  color: var(--ds-star);
+}
+
+/* Search & Pill Filter Bar */
+.search,
+.filter-panel select,
+.essay-voice-select,
+.tag-input input,
+.essay-draft {
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  border: 1px solid var(--ds-border);
+  border-radius: 13px;
+}
+
+.search:focus,
+.filter-panel select:focus,
+.essay-draft:focus,
+.tag-input input:focus {
+  border-color: var(--ds-primary-ink);
+}
+
+.filter-panel .row {
+  border-radius: 999px;
+  background: var(--ds-primary-soft);
+  border-color: var(--ds-primary-border);
+  color: var(--ds-primary-ink);
+  font-weight: 750;
+}
+
+.essay-filter-chip {
+  background: var(--ds-surface);
+  border-color: var(--ds-border);
+  color: var(--ds-text-soft);
+  transition: background-color 0.16s var(--ds-ease), color 0.16s var(--ds-ease), transform 0.12s var(--ds-ease);
+}
+
+.essay-filter-chip:active {
+  transform: scale(0.97);
+}
+
+.essay-filter-chip.active {
+  background: var(--ds-primary);
+  border-color: var(--ds-primary);
+  color: #fcfbf7;
+}
+
+.essay-listen-pill.is-done {
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent-ink);
+  border-color: var(--ds-accent-border);
+}
+
+.essay-listen-pill.is-progress {
+  background: var(--ds-warn-soft);
+  color: var(--ds-warn-ink);
+  border-color: var(--ds-warn-border);
+}
+
+.essay-listen-pill.is-unheard {
+  background: var(--ds-surface-muted);
+  color: var(--ds-text-soft);
+  border-color: var(--ds-border);
+}
+
+/* Multiple-Choice Question & Tactile Option Cards */
+.question-panel {
+  border-radius: 20px;
+}
+
+.question-text {
+  color: var(--ds-text);
+  line-height: 1.74;
+  letter-spacing: 0.015em;
+}
+
+.prompt-neg-cue {
+  background: var(--ds-danger-soft);
+  color: var(--ds-danger-ink);
+  border-bottom: 2px solid var(--ds-danger-border);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+
+.option {
+  border-radius: 16px;
+  background: var(--ds-surface);
+  border: 1.5px solid var(--ds-border);
+  padding: 15px 16px;
+  min-height: 60px;
+  transition: transform 0.14s var(--ds-ease), border-color 0.18s var(--ds-ease), background-color 0.18s var(--ds-ease), box-shadow 0.18s var(--ds-ease);
+}
+
+.option:not(:disabled):hover {
+  border-color: var(--ds-primary-border);
+  background: var(--ds-primary-soft);
+}
+
+.option:not(:disabled):active {
+  transform: scale(0.988);
+}
+
+.option .letter {
+  background: var(--ds-surface-muted);
+  color: var(--ds-text);
+  border: 1px solid var(--ds-border);
+  transition: background-color 0.18s var(--ds-ease), color 0.18s var(--ds-ease), border-color 0.18s var(--ds-ease);
+}
+
+.option.selected,
+.option.selected:hover {
+  border-color: var(--ds-primary-ink);
+  background: var(--ds-primary-soft);
+  box-shadow: 0 0 0 1px var(--ds-primary-ink);
+}
+
+.option.selected .letter {
+  background: var(--ds-primary);
+  border-color: var(--ds-primary);
+  color: #fcfbf7;
+}
+
+.option.correct {
+  border-color: var(--ds-accent-ink);
+  background: var(--ds-accent-soft);
+}
+
+.option.correct .letter {
+  background: var(--ds-accent);
+  border-color: var(--ds-accent);
+  color: #f6fbf9;
+}
+
+.option.incorrect {
+  border-color: var(--ds-danger-ink);
+  background: var(--ds-danger-soft);
+}
+
+.option.incorrect .letter {
+  background: var(--ds-danger);
+  border-color: var(--ds-danger);
+  color: #fff6f6;
+}
+
+.result {
+  border-radius: 14px;
+  padding: 13px 16px;
+  animation: dsFadeUp 0.22s var(--ds-ease);
+}
+
+.result.good {
+  background: var(--ds-accent-soft);
+  border: 1px solid var(--ds-accent-border);
+  color: var(--ds-accent-ink);
+}
+
+.result.bad {
+  background: var(--ds-danger-soft);
+  border: 1px solid var(--ds-danger-border);
+  color: var(--ds-danger-ink);
+}
+
+/* Editorial Layered Explanation Card */
+.answer-box {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: 18px;
+  animation: dsFadeUp 0.24s var(--ds-ease);
+}
+
+.answer-box h3 {
+  color: var(--ds-primary-ink);
+  letter-spacing: -0.005em;
+}
+
+.mc-exp-section {
+  padding-left: 12px;
+  border-left: 3px solid var(--ds-primary-border);
+}
+
+.mc-exp-section h4 {
+  color: var(--ds-primary-ink);
+  font-weight: 800;
+}
+
+.mc-exp-section p,
+.mc-exp-options {
+  color: var(--ds-text);
+  line-height: 1.8;
+}
+
+.mc-exp-takeaway {
+  background: var(--ds-accent-soft);
+  border: 1px solid var(--ds-accent-border);
+  border-left: 4px solid var(--ds-accent);
+  color: var(--ds-accent-ink);
+  border-radius: 13px;
+}
+
+.mc-exp-breakdown {
+  background: var(--ds-surface-muted);
+  border: 1px solid var(--ds-border);
+  border-radius: 14px;
+}
+
+.mc-exp-breakdown > summary {
+  color: var(--ds-primary-ink);
+}
+
+/* ==========================================================================
+   Apple Podcasts / Spotify-Inspired Essay Lecture Audio Deck
+   ========================================================================== */
+.essay-sprint-bar {
+  margin: 0 0 18px;
+  padding: 16px;
+  border-radius: 20px;
+  border: 1px solid var(--ds-border);
+  background: var(--ds-surface);
+  box-shadow: var(--ds-shadow-md);
+  display: grid;
+  gap: 14px;
+}
+
+.essay-sprint-top {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--ds-border);
+}
+
+.essay-sprint-title strong {
+  color: var(--ds-text);
+  font-size: 16px;
+}
+
+.podcast-deck {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--ds-bg-subtle);
+  border: 1px solid var(--ds-border);
+}
+
+.brand-mark {
+  background: linear-gradient(145deg, #2b3766, #3d4d8a);
+  box-shadow: 0 8px 20px rgba(43, 55, 102, 0.25);
+}
+
+.essay-audio-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.essay-audio-track-title {
+  color: var(--ds-text-soft);
+  font-size: 13px;
+}
+
+.essay-listened-toggle {
+  width: auto !important;
+  margin-left: auto;
+  padding: 6px 13px;
+  background: var(--ds-surface);
+  border-color: var(--ds-border-strong);
+  color: var(--ds-text-soft);
+}
+
+.essay-audio-badge.is-mp3 {
+  background: var(--ds-accent-soft);
+  border: 1px solid var(--ds-accent-border);
+  color: var(--ds-accent-ink);
+}
+
+.essay-audio-badge.is-tts {
+  background: var(--ds-primary-soft);
+  border: 1px solid var(--ds-primary-border);
+  color: var(--ds-primary-ink);
+}
+
+.essay-listened-toggle.is-done {
+  background: var(--ds-accent);
+  border-color: var(--ds-accent);
+  color: #f6fbf9;
+}
+
+/* Scrubber Timeline (Podcast style) */
+.essay-audio-progress-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+}
+
+.essay-audio-progress-row .essay-seek-bar {
+  grid-column: 1 / -1;
+  order: -1;
+  width: 100%;
+  margin: 0;
+  padding: 10px 0;
+  height: 36px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+
+.essay-seek-bar::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ds-surface-muted);
+}
+
+.essay-seek-bar::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  margin-top: -6px;
+  background: var(--ds-accent);
+  border: 2px solid var(--ds-surface);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+}
+
+@media (prefers-color-scheme: dark) {
+  .essay-seek-bar::-webkit-slider-thumb {
+    background: var(--ds-accent-ink);
+    border-color: var(--ds-surface);
+  }
+}
+
+.essay-audio-time {
+  color: var(--ds-text-soft);
+  font-size: 12px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.podcast-time-pair {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  grid-column: 1 / -1;
+  margin-top: -6px;
+}
+
+/* Transport Controls Row */
+.essay-speech-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.essay-sprint-btn {
+  border-radius: 999px;
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border-strong);
+  color: var(--ds-text);
+  font-weight: 750;
+  transition: transform 0.14s var(--ds-ease), background-color 0.16s var(--ds-ease), border-color 0.16s var(--ds-ease);
+}
+
+.essay-sprint-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.essay-speech-play {
+  background: var(--ds-accent);
+  border-color: var(--ds-accent);
+  color: #f6fbf9;
+  padding: 8px 18px;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--ds-accent) 30%, transparent);
+}
+
+.essay-speech-play:hover:not(:disabled) {
+  background: var(--ds-accent-hover);
+  border-color: var(--ds-accent-hover);
+  color: #f6fbf9;
+}
+
+.essay-speech-play.is-active {
+  background: var(--ds-primary);
+  border-color: var(--ds-primary);
+  color: #fcfbf7;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-primary-ink) 22%, transparent);
+}
+
+.essay-seek-btn {
+  border-radius: 999px;
+  background: var(--ds-surface-muted);
+  border: 1px solid var(--ds-border);
+  color: var(--ds-text);
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+
+/* Segmented Speed Pill Bar (iOS Podcast style) */
+.speech-rate-group {
+  display: inline-grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 3px;
+  gap: 3px;
+  border-radius: 999px;
+  background: var(--ds-surface-muted);
+  border: 1px solid var(--ds-border);
+}
+
+.speech-rate-btn {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ds-text-soft);
+  font-variant-numeric: tabular-nums;
+  padding: 6px 12px;
+  transition: background-color 0.16s var(--ds-ease), color 0.16s var(--ds-ease), box-shadow 0.16s var(--ds-ease);
+}
+
+.speech-rate-btn.is-active {
+  background: var(--ds-surface);
+  color: var(--ds-primary-ink);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  .speech-rate-btn.is-active {
+    background: var(--ds-primary);
+    color: #f7f8fc;
+  }
+}
+
+/* iOS Switch Styling for Auto-Advance Toggle */
+.essay-commute-row {
+  border-top: 1px solid var(--ds-border);
+  padding-top: 12px;
+  gap: 10px;
+}
+
+.commute-toggle {
+  color: var(--ds-text);
+  gap: 10px;
+}
+
+.commute-toggle input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 44px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--ds-border-strong);
+  position: relative;
+  flex: 0 0 auto;
+  transition: background-color 0.2s var(--ds-ease);
+  margin: 0;
+}
+
+.commute-toggle input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fcfbf7;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  transition: transform 0.2s var(--ds-ease);
+}
+
+.commute-toggle input[type="checkbox"]:checked {
+  background: var(--ds-accent);
+}
+
+.commute-toggle input[type="checkbox"]:checked::after {
+  transform: translateX(18px);
+}
+
+.speech-status {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  color: var(--ds-text-soft);
+  font-weight: 650;
+}
+
+/* Essay 4-Stage Editorial Cards (起・承・轉・合) */
+.essay-stage,
+.essay-analysis-block {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: var(--ds-shadow-sm);
+}
+
+.essay-stage-qi {
+  border-left: 4px solid var(--ds-primary);
+}
+
+.essay-stage-cheng {
+  border-left: 4px solid var(--ds-accent);
+}
+
+.essay-stage-zhuan {
+  border-left: 4px solid var(--ds-warn);
+}
+
+.essay-stage-he {
+  border-left: 4px solid #5c4c8f;
+}
+
+.essay-stage-badge {
+  background: var(--ds-primary);
+  color: #fcfbf7;
+}
+
+.essay-stage-cheng .essay-stage-badge {
+  background: var(--ds-accent);
+}
+
+.essay-stage-zhuan .essay-stage-badge {
+  background: var(--ds-warn);
+}
+
+.essay-stage-he .essay-stage-badge {
+  background: #5c4c8f;
+}
+
+.essay-stage-head {
+  border-bottom-color: var(--ds-border);
+}
+
+.essay-stage-head strong {
+  color: var(--ds-text);
+}
+
+.essay-stage-text,
+.essay-legacy-text,
+.essay-analysis-block li {
+  color: var(--ds-text);
+  line-height: 1.86;
+  letter-spacing: 0.02em;
+}
+
+.essay-analysis-block h4 {
+  color: var(--ds-primary-ink);
+}
+
+.essay-concept-chip {
+  background: var(--ds-primary-soft);
+  border-color: var(--ds-primary-border);
+  color: var(--ds-primary-ink);
+}
+
+.essay-disclaimer {
+  background: var(--ds-surface-muted);
+  color: var(--ds-text-soft);
+  border: 1px solid var(--ds-border);
+}
+
+.essay-action-btn {
+  border-radius: 999px;
+  background: var(--ds-surface);
+  border-color: var(--ds-border-strong);
+  color: var(--ds-primary-ink);
+}
+
+.essay-action-btn:hover {
+  background: var(--ds-primary-soft);
+  border-color: var(--ds-primary-border);
+}
+
+.essay-blind-toggle.is-active {
+  background: var(--ds-warn);
+  border-color: var(--ds-warn);
+  color: #fcfbf7;
+}
+
+.essay-draft-box {
+  background: var(--ds-bg-subtle);
+  border-color: var(--ds-border);
+}
+
+.essay-draft-box > summary {
+  color: var(--ds-primary-ink);
+}
+
+.essay-export-box > summary {
+  color: var(--ds-accent-ink);
+}
+
+/* Floating Single-Hand Mini Audio Bar (Spotify / Apple Podcasts capsule) */
+.mini-audio-bar {
+  border-radius: 18px;
+  border: 1px solid var(--ds-border-strong);
+  background: var(--ds-surface-glass-strong);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: var(--ds-shadow-float);
+}
+
+.mini-progress-track {
+  height: 3px;
+  background: var(--ds-surface-muted);
+}
+
+.mini-progress-track i {
+  background: linear-gradient(90deg, var(--ds-accent), var(--ds-primary));
+}
+
+.mini-audio-meta strong {
+  color: var(--ds-text);
+}
+
+.mini-audio-meta span {
+  color: var(--ds-text-soft);
+}
+
+.mini-ctrl-btn {
+  border-radius: 999px;
+  background: var(--ds-surface-muted);
+  border: 1px solid var(--ds-border);
+  color: var(--ds-text);
+  transition: transform 0.12s var(--ds-ease), background-color 0.16s var(--ds-ease);
+}
+
+.mini-ctrl-btn:active:not(:disabled) {
+  transform: scale(0.93);
+}
+
+.mini-play-btn {
+  background: var(--ds-accent);
+  border-color: var(--ds-accent);
+  color: #f6fbf9;
+}
+
+.mini-play-btn.is-active {
+  background: var(--ds-primary);
+  border-color: var(--ds-primary);
+  color: #fcfbf7;
+}
+
+/* Mobile Layout Tuning */
+@media (max-width: 600px) {
+  .essay-sprint-bar {
+    padding: 14px;
+    border-radius: 18px;
+  }
+  .essay-audio-track-title {
+    flex: 1 1 100%;
+    order: 3;
+  }
+  .podcast-deck {
+    padding: 12px;
+  }
+  .essay-audio-progress-row {
+    grid-template-columns: auto 1fr auto;
+    padding: 8px 10px;
+  }
+  .essay-stage,
+  .essay-analysis-block {
+    padding: 16px 15px;
+  }
+  .speech-rate-group {
+    width: 100%;
+  }
+}
+
+@media (min-width: 1000px) {
+  .topbar {
+    background: var(--ds-surface-glass);
+  }
+  .tabs,
+  .tabs.hidden {
+    background: var(--ds-surface-glass-strong);
+    border-right: 1px solid var(--ds-border);
+  }
+  .tabs button.active {
+    background: var(--ds-primary-soft);
+    border-color: var(--ds-primary-border);
+    color: var(--ds-primary-ink);
+    box-shadow: inset 3px 0 var(--ds-primary-ink);
+  }
+}
+
+@keyframes dsFadeUp {
+  from {
+    opacity: 0.72;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

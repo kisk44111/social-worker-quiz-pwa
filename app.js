@@ -57,6 +57,23 @@ function syncSafariInstallBanner(){
   const shouldShow=safariInstallEligible&&!isSafariInstallDismissed()&&state.view!=='question';
   el.classList.toggle('hidden',!shouldShow);
 }
+function syncTopProgressBar(){
+  const wrap=$('#studyTopProgress');
+  if(!wrap)return;
+  const bar=wrap.firstElementChild;
+  let pct=null;
+  if(state.view==='question'&&state.currentList.length>0){
+    pct=Math.round(((state.currentIndex+1)/state.currentList.length)*100);
+  }else if(state.view==='mock'){
+    const mock=activeMock();
+    if(mock&&mock.questionIds?.length){
+      pct=Math.round((Object.keys(mock.answers||{}).length/mock.questionIds.length)*100);
+    }
+  }
+  const show=pct!==null;
+  wrap.classList.toggle('hidden',!show);
+  if(bar&&show)bar.style.width=`${Math.min(100,Math.max(2,pct))}%`;
+}
 function render(){
   app.dataset.view=state.view;
   if(document.body)document.body.dataset.view=state.view;
@@ -68,6 +85,7 @@ function render(){
     else b.removeAttribute('aria-current');
   });
   ({library:renderLibrary,wrong:()=>renderList('錯題複習',examQuestions().filter(q=>state.wrong.has(q.id))),favorites:()=>renderList('收藏題目',examQuestions().filter(q=>state.favorites.has(q.id))),knowledge:renderKnowledge,stats:renderStats,subject:renderSubject,list:()=>renderList(state.listTitle,state.currentList),question:renderQuestion,data:renderDataManagement,mockSetup:renderMockSetup,mock:renderMock,mockResult:renderMockResult}[state.view]||renderLibrary)();
+  syncTopProgressBar();
   syncSafariInstallBanner();
   syncEssayMiniPlayerUI();
   scrollTo(0,0);
@@ -1280,10 +1298,13 @@ function renderEssaySprintBarHtml(q){
   const exportEssays=getSubjectExportEssays(q);
   const progressBarHtml=mp3Entry
     ? `<div class="essay-audio-progress-row" aria-label="名師有聲課播放進度">
-        <button type="button" class="essay-seek-btn" id="essayAudioSeekBack" aria-label="倒退 15 秒" ${isThisMp3Active&&sp.duration>0?'':'disabled'}>↺ 15s</button>
-        <span class="essay-audio-time" id="essayAudioCurrent">${formatAudioTimeText(isThisMp3Active?sp.currentTime:0)}</span>
         <input type="range" id="essayAudioSeek" class="essay-seek-bar" min="0" max="1000" step="1" value="${isThisMp3Active&&sp.duration>0?Math.round((sp.currentTime/sp.duration)*1000):0}" aria-label="拖曳調整播放進度" ${isThisMp3Active&&sp.duration>0?'':'disabled'}>
-        <span class="essay-audio-time" id="essayAudioDuration">${formatAudioTimeText(isThisMp3Active?sp.duration:0)}</span>
+        <div class="podcast-time-pair">
+          <span class="essay-audio-time" id="essayAudioCurrent">${formatAudioTimeText(isThisMp3Active?sp.currentTime:0)}</span>
+          <span class="essay-audio-time" id="essayAudioDuration">${formatAudioTimeText(isThisMp3Active?sp.duration:0)}</span>
+        </div>
+        <button type="button" class="essay-seek-btn" id="essayAudioSeekBack" aria-label="倒退 15 秒" ${isThisMp3Active&&sp.duration>0?'':'disabled'}>↺ 15s</button>
+        <span class="essay-audio-time" aria-hidden="true"></span>
         <button type="button" class="essay-seek-btn" id="essayAudioSeekFwd" aria-label="快轉 15 秒" ${isThisMp3Active&&sp.duration>0?'':'disabled'}>15s ↻</button>
       </div>`
     : '';
@@ -1301,26 +1322,28 @@ function renderEssaySprintBarHtml(q){
     : voicePickerInner;
   const isDone=getQuestionAudioStatus(q.id)==='completed';
   const speechControls=hasAnyAudio
-    ? `<div class="essay-audio-head">
-        <span id="essayAudioModeBadge" class="essay-audio-badge ${mp3Entry?'is-mp3':'is-tts'}">${mp3Entry?'🎧 名師有聲課（MP3）':'🎙 內建語音朗讀'}</span>
-        ${mp3Entry&&mp3Entry.title?`<small class="essay-audio-track-title">${esc(mp3Entry.title)}</small>`:''}
-        <button type="button" id="essayMarkListenedBtn" class="essay-listened-toggle ${isDone?'is-done':''}" aria-pressed="${isDone}">${isDone?'✓ 已聽完':'○ 標記已聽完'}</button>
-      </div>
-      <div class="essay-speech-row">
-        <button type="button" class="essay-sprint-btn essay-speech-play ${sp.status==='playing'?'is-active':''}" id="essaySpeechPlay" aria-pressed="${sp.status==='playing'}">${mp3Entry?(sp.status==='playing'?'🎧 播放中':(sp.status==='paused'?'▶ 繼續播放':'🎧 播放名師有聲課')):(sp.status==='playing'?'🔊 朗讀中':(sp.status==='paused'?'▶ 繼續朗讀':'🔊 朗讀本題'))}</button>
-        <button type="button" class="essay-sprint-btn" id="essaySpeechPause" ${sp.status==='idle'?'disabled':''}>${sp.status==='paused'?'▶ 繼續':'⏸ 暫停'}</button>
-        <button type="button" class="essay-sprint-btn" id="essaySpeechStop" ${sp.status==='idle'?'disabled':''}>⏹ 停止</button>
-        <div class="speech-rate-group" role="group" aria-label="播放語速">${SPEECH_RATES.map(r=>`<button type="button" class="speech-rate-btn ${sp.rate===r?'is-active':''}" data-speech-rate="${r}" aria-pressed="${sp.rate===r}">${formatRateLabel(r)}</button>`).join('')}</div>
-      </div>
-      ${progressBarHtml}
-      <div class="essay-commute-row">
-        <label class="commute-toggle"><input type="checkbox" id="essayCommuteToggle" ${sp.continuous?'checked':''}><span>🔁 自動連播下一題（iPhone 鎖屏無縫續播）</span></label>
-        <div class="essay-status-wrap">
-          <span id="essaySpeechStatus" class="speech-status" aria-live="polite">${mp3Entry?(mp3Entry.sourceKind==='cdn'?'已連結永久高速 CDN 名師有聲課 MP3，鎖屏放口袋可自動連播下一題':'已連結雲端名師有聲課 MP3，鎖屏放口袋可自動連播下一題'):'依序朗讀：題目 → 起 → 承 → 轉 → 合 → 核心理論與法規清單'}</span>
-          ${speechOk?`<button type="button" id="essayUseTtsFallback" class="essay-sprint-btn essay-fallback-btn ${sp.mp3Failed?'':'hidden'}">🔊 改用內建語音朗讀本題</button>`:''}
+    ? `<div class="podcast-deck">
+        <div class="essay-audio-head">
+          <span id="essayAudioModeBadge" class="essay-audio-badge ${mp3Entry?'is-mp3':'is-tts'}">${mp3Entry?'🎧 名師有聲課（MP3）':'🎙 內建語音朗讀'}</span>
+          ${mp3Entry&&mp3Entry.title?`<small class="essay-audio-track-title">${esc(mp3Entry.title)}</small>`:''}
+          <button type="button" id="essayMarkListenedBtn" class="essay-listened-toggle ${isDone?'is-done':''}" aria-pressed="${isDone}">${isDone?'✓ 已聽完':'○ 標記已聽完'}</button>
         </div>
-      </div>
-      ${voiceBlockHtml}`
+        ${progressBarHtml}
+        <div class="essay-speech-row">
+          <button type="button" class="essay-sprint-btn essay-speech-play ${sp.status==='playing'?'is-active':''}" id="essaySpeechPlay" aria-pressed="${sp.status==='playing'}">${mp3Entry?(sp.status==='playing'?'🎧 播放中':(sp.status==='paused'?'▶ 繼續播放':'🎧 播放名師有聲課')):(sp.status==='playing'?'🔊 朗讀中':(sp.status==='paused'?'▶ 繼續朗讀':'🔊 朗讀本題'))}</button>
+          <button type="button" class="essay-sprint-btn" id="essaySpeechPause" ${sp.status==='idle'?'disabled':''}>${sp.status==='paused'?'▶ 繼續':'⏸ 暫停'}</button>
+          <button type="button" class="essay-sprint-btn" id="essaySpeechStop" ${sp.status==='idle'?'disabled':''}>⏹ 停止</button>
+          <div class="speech-rate-group" role="group" aria-label="播放語速">${SPEECH_RATES.map(r=>`<button type="button" class="speech-rate-btn ${sp.rate===r?'is-active':''}" data-speech-rate="${r}" aria-pressed="${sp.rate===r}">${formatRateLabel(r)}</button>`).join('')}</div>
+        </div>
+        <div class="essay-commute-row">
+          <label class="commute-toggle"><input type="checkbox" id="essayCommuteToggle" ${sp.continuous?'checked':''}><span>🔁 自動連播下一題（iPhone 鎖屏無縫續播）</span></label>
+          <div class="essay-status-wrap">
+            <span id="essaySpeechStatus" class="speech-status" aria-live="polite">${mp3Entry?(mp3Entry.sourceKind==='cdn'?'已連結永久高速 CDN 名師有聲課 MP3，鎖屏放口袋可自動連播下一題':'已連結雲端名師有聲課 MP3，鎖屏放口袋可自動連播下一題'):'依序朗讀：題目 → 起 → 承 → 轉 → 合 → 核心理論與法規清單'}</span>
+            ${speechOk?`<button type="button" id="essayUseTtsFallback" class="essay-sprint-btn essay-fallback-btn ${sp.mp3Failed?'':'hidden'}">🔊 改用內建語音朗讀本題</button>`:''}
+          </div>
+        </div>
+        ${voiceBlockHtml}
+      </div>`
     : '';
   const exportControlsInner=`<div class="essay-export-row">
     <div class="essay-export-head"><span>🎧 匯出自然口語講稿（適配 NotebookLM / Gemini 聽讀）</span></div>
@@ -1652,6 +1675,7 @@ function renderQuestion(){
   if($('#mcPrevBottom'))$('#mcPrevBottom').onclick=goMcPrev;
   if($('#submit'))$('#submit').onclick=goMcNextOrSubmit;
   if($('#mcNextBottom'))$('#mcNextBottom').onclick=goMcNextOrSubmit;
+  syncTopProgressBar();
   syncEssayMiniPlayerUI();
 }
 function renderDataManagement(){
@@ -1690,6 +1714,7 @@ function renderMock(){
   document.querySelectorAll('[data-index]').forEach(button=>button.onclick=()=>{state.mockIndex=+button.dataset.index;save();renderMock()});
   $('#flagMock').onclick=()=>{mock.flagged.includes(q.id)?mock.flagged=mock.flagged.filter(id=>id!==q.id):mock.flagged.push(q.id);save();renderMock()};
   $('#submitMock').onclick=()=>{if(confirm(`確定交卷？尚有 ${questions.length-Object.keys(mock.answers).length} 題未作答。`)){mock.elapsedSeconds=(mock.elapsedSeconds||0)+Math.floor((Date.now()-new Date(mock.startedAt))/1000);const result=studyEngine.gradeMock(mock,questions);Object.assign(mock,result);for(const item of result.results){const question=state.questions.find(x=>x.id===item.questionId);if(question){state.attempts.push({id:`m-${Date.now()}-${item.questionId}`,questionId:question.id,subject:question.subject,examType:'socialWorker',answer:item.selected,correct:item.correct,at:new Date().toISOString(),mode:'mock'});if(!item.correct){state.wrong.add(question.id);const old=state.reviews.find(review=>review.questionId===question.id),scheduled=studyEngine.scheduleReview(old,question,false);if(old)Object.assign(old,scheduled);else state.reviews.push(scheduled)}}}save();push('mockResult')}};
+  syncTopProgressBar();
 }
 function renderMockResult(){
   const mock=activeMock();if(!mock?.completedAt){root('mockSetup');return}title.textContent='模擬考結果';const wrong=(mock.results||[]).filter(item=>!item.correct).map(item=>state.questions.find(q=>q.id===item.questionId)).filter(Boolean);
@@ -1763,7 +1788,7 @@ if('serviceWorker'in navigator){
 if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!isSafariInstallDismissed()){setTimeout(()=>{safariInstallEligible=true;syncSafariInstallBanner()},1200)}
 async function loadQuestions(attempt=1){
   try {
-    const response=await fetch('./questions.json?v=38',{cache:'no-store'});
+    const response=await fetch('./questions.json?v=39',{cache:'no-store'});
     if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))throw new Error('Invalid question data');
     const questions=await response.json();
     if(!Array.isArray(questions)||questions.length<2000)throw new Error('Incomplete question data');
@@ -1776,7 +1801,7 @@ async function loadQuestions(attempt=1){
 }
 async function loadEssayAudioManifest(){
   try{
-    const response=await fetch('./essay-audio-manifest.json?v=36',{cache:'no-store'});
+    const response=await fetch('./essay-audio-manifest.json?v=39',{cache:'no-store'});
     if(!response.ok)return;
     const data=await response.json();
     if(data&&typeof data==='object'&&data.items&&typeof data.items==='object'){
