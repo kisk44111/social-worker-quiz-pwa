@@ -30,7 +30,8 @@
   - `2c8d066`（`v38`）：新增 `tools/normalize_line_breaks.py` 智慧語意斷行清洗工具，修復全庫 1,041 題共 2,006 處考選部 PDF 轉檔異常句中硬斷行，並於 `tests/test_questions_validation.py` 加入自動化守門測試。
   - `6cba632`（`v39`）：建立首版 `DESIGN.md`、`design-system.css` 與頂部學習進度條 `#studyTopProgress`。
   - `e8e0ba0`（`v40`）：結合 Stitch MCP 生成設計參考（`projects/10896917423650802066`）與多代理架構審查，徹底重構為 Readwise Paper × Linear Midnight Obsidian × Apple Podcasts 雜誌級介面、4 階段垂直時間軸、法條理論高亮與底部毛玻璃懸浮控制島。
-  - **`v41`（本次更新）**：於頂端毛玻璃導覽列右側新增手動「亮／暗色」模式切換鍵（`#themeToggle`，`localStorage` `swq_theme_pref` 持久化＋`<head>` 零閃屏早期套用＋同步更新 `theme-color` 狀態列色），並將全站 6 份樣式表的暗色規則全面升級為 `:where(html[data-theme="dark"])` / `:where(html:not([data-theme="light"]))`，確保不論系統預設為亮或暗色皆可一鍵無縫切換全站主題（含知識庫與申論頁），同步升級 PWA 快取至 `v41`。
+  - `4daf38d`（`v41`）：於頂端毛玻璃導覽列右側新增手動「亮／暗色」模式切換鍵（`#themeToggle`），全站 6 份樣式表升級為零權重干擾的 `:where(html[data-theme="dark"])` / `:where(html:not([data-theme="light"]))`。
+  - **`v42`（本次申論實戰擬答與音訊管線升級）**：透過 7 個考科撰寫代理＋1 個品質守門員代理，全面重寫全庫 **160 / 160 題申論題**（專技 5 科 120 題＋公職 2 科 40 題）為考場答題紙可直接背誦書寫的完整實戰範文（每題 951～1,245 字，平均 1,097 字，包含壹前言、貳主文理論法規、參台灣第一線實務案例與制度反思、肆結論展望、審題得分點與考場記憶口訣，0 禁語、0 Markdown、0 異常斷行）；同步升級 `tools/build_lecture_mp3.py` 口說引導詞緊扣新版寫作示範並新增 `--segment-sleep` 低溫分段節流參數，升級 PWA 快取至 `v42`。
 - 每次新開發前請先確認 `git fetch origin`、`git status --short --branch` 乾淨且對齊 `origin/main`。
 
 ### 不可破壞的資料原則

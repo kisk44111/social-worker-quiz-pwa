@@ -71,6 +71,7 @@ DEFAULT_WORKERS = 1
 MIN_WORKERS = 1
 MAX_WORKERS = 4
 DEFAULT_COOLDOWN_SEC = 2.0
+DEFAULT_SEGMENT_SLEEP_SEC = 0.0
 DEFAULT_LOCK_DIR = Path.home() / ".cache" / "swq-tts-locks"
 DEFAULT_REF_DIR = Path.home() / ".cache" / "swq-tts-ref"
 DEFAULT_REF_AUDIO = DEFAULT_REF_DIR / "tw_teacher_erinome_ref.wav"
@@ -546,22 +547,22 @@ def build_lecture_segments(question: dict[str, Any]) -> list[dict[str, Any]]:
         stage_cues = [
             (
                 "qi",
-                "那麼第一段起的部分，破題不用寫得太冗長，先把核心概念跟題旨精準交代清楚。",
+                "那麼第一段起的部分，我們直接來看考場前言第一句怎麼下筆定調，把核心概念跟題旨精準寫出來。",
                 PAUSE_MAJOR_SEC,
             ),
             (
                 "cheng",
-                "接著進到第二段承，這裡是整題最重要的得分段落，我們把核心理論、法規依據跟具體架構紮實地鋪陳出來。",
+                "接著進到第二段承，這裡是整題主文最重要的得分段落，老師帶你看怎麼把核心理論、法規依據跟具體論述寫進完整的段落句子裡。",
                 PAUSE_MAJOR_SEC,
             ),
             (
                 "zhuan",
-                "前面把理論跟架構講完之後，第三段轉，就是用來拉開高分差距的關鍵段落，我們把視角拉回台灣第一線的社工現場與制度反思。",
+                "前面把理論跟法規寫紮實之後，第三段轉，就是用來拉開高分差距的關鍵，老師帶你把台灣第一線社工實務案例跟制度反思自然寫出深度。",
                 PAUSE_MAJOR_SEC,
             ),
             (
                 "he",
-                "最後第四段合，我們收束全文，提出具體的實務與政策建議。",
+                "最後第四段合，我們看考場結論怎麼漂亮收尾，提出具體可行的實務與政策建議。",
                 PAUSE_MAJOR_SEC,
             ),
         ]
@@ -836,6 +837,7 @@ def _synthesize_task_mlx_clone(
     repetition_penalty: float = DEFAULT_MLX_REPETITION_PENALTY,
     max_tokens: int = DEFAULT_MLX_MAX_TOKENS,
     verbose_segments: bool = True,
+    segment_sleep: float = DEFAULT_SEGMENT_SLEEP_SEC,
 ) -> tuple[float, float]:
     """使用 MLX Qwen3-TTS Base ICL 模式分段離線合成並原子封裝為 MP3。"""
     import mlx.core as mx
@@ -895,6 +897,9 @@ def _synthesize_task_mlx_clone(
         pause_sec = float(seg.get("pauseAfterSec") or 0)
         if pause_sec > 0 and idx < total_segs:
             pieces.append(np.zeros(int(round(sr * pause_sec)), dtype=np.float32))
+        if segment_sleep > 0 and idx < total_segs:
+            mx.clear_cache()
+            time.sleep(segment_sleep)
 
     full_audio = np.concatenate(pieces)
     total_dur = full_audio.size / sr
@@ -996,6 +1001,7 @@ def _mlx_worker_init(
     top_p: float,
     repetition_penalty: float,
     cooldown: float,
+    segment_sleep: float = DEFAULT_SEGMENT_SLEEP_SEC,
 ) -> None:
     from mlx_audio.tts.utils import load_model
     from mlx_audio.utils import load_audio
@@ -1018,6 +1024,7 @@ def _mlx_worker_init(
             "top_p": top_p,
             "repetition_penalty": repetition_penalty,
             "cooldown": cooldown,
+            "segment_sleep": segment_sleep,
         }
     )
     print(
@@ -1027,11 +1034,22 @@ def _mlx_worker_init(
     )
 
 
+def _should_skip_existing(out_path: Path, overwrite: bool, older_than: float | None = None) -> bool:
+    if not out_path.exists() or out_path.stat().st_size == 0:
+        return False
+    if overwrite:
+        return False
+    if older_than is not None and out_path.stat().st_mtime < older_than:
+        return False
+    return True
+
+
 def _mlx_worker_run_task(payload: dict[str, Any]) -> dict[str, Any]:
     state = _MLX_WORKER_STATE
     pid = state.get("pid", os.getpid())
     out_path = Path(payload["outputPath"])
     overwrite = bool(payload["overwrite"])
+    older_than = payload.get("olderThan")
     save_scripts = bool(payload["saveScripts"])
     rel_label = f"{payload['folderName']}/{payload['filename']}"
 
@@ -1043,7 +1061,7 @@ def _mlx_worker_run_task(payload: dict[str, Any]) -> dict[str, Any]:
             os.chmod(script_path, 0o644)
 
         with _locked_output_target(out_path):
-            if not overwrite and out_path.exists() and out_path.stat().st_size > 0:
+            if _should_skip_existing(out_path, overwrite=overwrite, older_than=older_than):
                 return {
                     "id": payload["id"],
                     "relLabel": rel_label,
@@ -1068,6 +1086,7 @@ def _mlx_worker_run_task(payload: dict[str, Any]) -> dict[str, Any]:
                 top_p=state["top_p"],
                 repetition_penalty=state["repetition_penalty"],
                 verbose_segments=False,
+                segment_sleep=float(state.get("segment_sleep", DEFAULT_SEGMENT_SLEEP_SEC)),
             )
             size_mb = out_path.stat().st_size / (1024 * 1024)
             _apply_thermal_cooldown(float(state.get("cooldown", DEFAULT_COOLDOWN_SEC)))
@@ -1115,6 +1134,8 @@ def _run_batch_mlx_clone(
     repetition_penalty: float,
     workers: int = DEFAULT_WORKERS,
     cooldown: float = DEFAULT_COOLDOWN_SEC,
+    segment_sleep: float = DEFAULT_SEGMENT_SLEEP_SEC,
+    older_than: float | None = None,
 ) -> tuple[int, int, int]:
     assert_path_outside_repo(ref_audio_path, "參考聲紋 WAV")
     if not ref_audio_path.exists() or ref_audio_path.stat().st_size == 0:
@@ -1145,7 +1166,7 @@ def _run_batch_mlx_clone(
             script_path.parent.mkdir(parents=True, exist_ok=True)
             script_path.write_text(task["script"], encoding="utf-8")
             os.chmod(script_path, 0o644)
-        if not overwrite and out_path.exists() and out_path.stat().st_size > 0:
+        if _should_skip_existing(out_path, overwrite=overwrite, older_than=older_than):
             skipped += 1
             print(f"[{skipped}/{total}] 略過已存在：{task['folderName']}/{task['filename']}", flush=True)
         else:
@@ -1167,7 +1188,7 @@ def _run_batch_mlx_clone(
 
         t_load = time.time()
         print(
-            f"載入本機 MLX 零樣本聲音克隆模型：{model_id}（單進程低溫高速模式｜每題冷卻 {cooldown:.1f}s）...",
+            f"載入本機 MLX 零樣本聲音克隆模型：{model_id}（單進程低溫高速模式｜每段節流 {segment_sleep:.1f}s｜每題冷卻 {cooldown:.1f}s）...",
             flush=True,
         )
         model = load_model(model_id)
@@ -1186,7 +1207,7 @@ def _run_batch_mlx_clone(
             out_path = task["outputPath"]
             rel_label = f"{task['folderName']}/{task['filename']}"
             with _locked_output_target(out_path):
-                if not overwrite and out_path.exists() and out_path.stat().st_size > 0:
+                if _should_skip_existing(out_path, overwrite=overwrite, older_than=older_than):
                     skipped += 1
                     print(f"[{skipped + generated}/{total}] 略過已存在：{rel_label}", flush=True)
                     continue
@@ -1207,6 +1228,7 @@ def _run_batch_mlx_clone(
                         top_p=top_p,
                         repetition_penalty=repetition_penalty,
                         verbose_segments=True,
+                        segment_sleep=segment_sleep,
                     )
                     size_mb = out_path.stat().st_size / (1024 * 1024)
                     generated += 1
@@ -1246,6 +1268,7 @@ def _run_batch_mlx_clone(
             "script": t["script"],
             "charCount": t["charCount"],
             "overwrite": overwrite,
+            "olderThan": older_than,
             "saveScripts": False,  # 主進程已預先輸出 .txt（若啟用 --save-scripts）
         }
         for t in pending
@@ -1257,7 +1280,7 @@ def _run_batch_mlx_clone(
         max_workers=effective_workers,
         mp_context=mp_ctx,
         initializer=_mlx_worker_init,
-        initargs=(model_id, str(ref_audio_path), ref_text, temperature, top_p, repetition_penalty, cooldown),
+        initargs=(model_id, str(ref_audio_path), ref_text, temperature, top_p, repetition_penalty, cooldown, segment_sleep),
     ) as executor:
         futures = [executor.submit(_mlx_worker_run_task, p) for p in payloads]
         for fut in as_completed(futures):
@@ -1545,6 +1568,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help=f"每題完成後的 GPU 溫控散熱冷卻秒數（預設：{DEFAULT_COOLDOWN_SEC} 秒，設 0 可關閉）",
     )
     parser.add_argument(
+        "--segment-sleep",
+        type=float,
+        default=DEFAULT_SEGMENT_SLEEP_SEC,
+        help=f"每個語音分段完成後的 GPU 低溫節流休眠秒數（預設：{DEFAULT_SEGMENT_SLEEP_SEC} 秒，建議省電低溫設 1.5）",
+    )
+    parser.add_argument(
         "--single-out",
         type=Path,
         default=None,
@@ -1640,6 +1669,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="覆蓋已存在的同名 MP3 檔案（預設略過已生成檔案以便斷點續跑）",
     )
     parser.add_argument(
+        "--older-than",
+        type=float,
+        default=None,
+        help="僅覆蓋修改時間早於指定 Unix 時間戳的舊 MP3（支援全新改版重製＋斷點續跑）",
+    )
+    parser.add_argument(
         "--save-scripts",
         action="store_true",
         help="同時於同資料夾輸出對應的 .txt 台灣老師口說講稿文字檔",
@@ -1666,6 +1701,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cooldown < 0:
         print(f"--cooldown 不可為負數（目前為 {args.cooldown}）。", file=sys.stderr)
+        return 1
+
+    if args.segment_sleep < 0:
+        print(f"--segment-sleep 不可為負數（目前為 {args.segment_sleep}）。", file=sys.stderr)
         return 1
 
     questions_path = args.questions.expanduser().resolve()
@@ -1696,7 +1735,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         total_chars = sum(t["charCount"] for t in tasks)
         engine_desc = (
-            f"mlx-clone（{args.mlx_model}｜workers={args.workers}｜cooldown={args.cooldown:.1f}s｜參考聲紋：{args.ref_audio}）"
+            f"mlx-clone（{args.mlx_model}｜workers={args.workers}｜segment_sleep={args.segment_sleep:.1f}s｜cooldown={args.cooldown:.1f}s｜參考聲紋：{args.ref_audio}）"
             if args.engine == "mlx-clone"
             else f"edge（{resolve_voice_name(args.voice)}｜語速：{args.rate}）"
         )
@@ -1726,7 +1765,7 @@ def main(argv: list[str] | None = None) -> int:
         ref_text = resolve_ref_text(args.ref_text, args.ref_text_file)
         print(
             f"開始本機 100% 離線零樣本聲音克隆｜模型：{args.mlx_model}｜"
-            f"Workers：{args.workers}｜冷卻：{args.cooldown:.1f}s｜輸出目錄：{out_dir}｜共 {len(tasks)} 題",
+            f"Workers：{args.workers}｜每段節流：{args.segment_sleep:.1f}s｜冷卻：{args.cooldown:.1f}s｜輸出目錄：{out_dir}｜共 {len(tasks)} 題",
             flush=True,
         )
         generated, skipped, failed = _run_batch_mlx_clone(
@@ -1741,6 +1780,8 @@ def main(argv: list[str] | None = None) -> int:
             repetition_penalty=args.repetition_penalty,
             workers=args.workers,
             cooldown=args.cooldown,
+            segment_sleep=args.segment_sleep,
+            older_than=args.older_than,
         )
         print(
             f"全部完成！本次本機離線產出 {generated} 支 MP3、略過已存在 {skipped} 支、失敗 {failed} 支。"
