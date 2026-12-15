@@ -1831,7 +1831,7 @@ async function loadQuestions(attempt=1){
 }
 async function loadEssayAudioManifest(){
   try{
-    const response=await fetch('./essay-audio-manifest.json?v=40',{cache:'no-store'});
+    const response=await fetch('./essay-audio-manifest.json?v=43',{cache:'no-store'});
     if(!response.ok)return;
     const data=await response.json();
     if(data&&typeof data==='object'&&data.items&&typeof data.items==='object'){
